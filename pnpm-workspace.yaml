@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+  - "services/*"
+  - "packages/*"
+
+# React Native tooling is most predictable with a flat node_modules.
+nodeLinker: hoisted
+
+onlyBuiltDependencies:
+  - "@swc/core"
+  - esbuild

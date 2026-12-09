@@ -1,0 +1,27 @@
+{
+  "name": "remote-bites",
+  "private": true,
+  "description": "Queue-less campus food ordering. Diner app, merchant kitchen app and a shared API.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:migrate": "pnpm --filter @remote-bites/api db:migrate",
+    "db:seed": "pnpm --filter @remote-bites/api db:seed",
+    "db:reset": "pnpm --filter @remote-bites/api db:reset",
+    "dev:api": "pnpm --filter @remote-bites/api dev",
+    "dev:diner": "pnpm --filter @remote-bites/diner start",
+    "dev:merchant": "pnpm --filter @remote-bites/merchant start",
+    "postinstall": "pnpm --filter @remote-bites/contracts build"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  }
+}
