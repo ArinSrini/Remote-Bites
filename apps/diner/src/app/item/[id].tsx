@@ -5,14 +5,14 @@ import { View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { formatINR, type OptionGroup } from '@remote-bites/contracts';
 import { ApiError, useRoom, useSession } from '@remote-bites/client';
-import { BottomBar, Button, enter, FoodImage, haptic, IconButton, Screen, SparkMark, StockPips, T, Tap, useTheme, Wordmark } from '@remote-bites/ui';
+import { BottomBar, Button, Chip, enter, FoodImage, haptic, IconButton, Screen, SparkMark, StockPips, T, Tap, useTheme, Wordmark } from '@remote-bites/ui';
 import { Header, Stepper, VegDot } from '@/components/bits';
 import { useCountdown } from '@/components/cart-pill';
 import { useToast } from '@/components/toast';
 import { mins } from '@/lib/campus';
 import { keys, useCart, useItem } from '@/lib/queries';
 
-function FloatingHero({ imageKey }: { imageKey: string }) {
+function FloatingHero({ imageKey, imageUrl, cutout }: { imageKey: string; imageUrl: string | null; cutout: boolean }) {
   const { c } = useTheme();
   const t = useSharedValue(0);
   useEffect(() => {
@@ -26,7 +26,7 @@ function FloatingHero({ imageKey }: { imageKey: string }) {
         <SparkMark size={16} />
       </View>
       <Animated.View style={float}>
-        <FoodImage imageKey={imageKey} size={imageKey.startsWith('mart:') ? 140 : 210} />
+        <FoodImage imageKey={imageKey} imageUrl={imageUrl} cutout={cutout} size={imageKey.startsWith('mart:') && !imageUrl ? 140 : 210} />
       </Animated.View>
     </View>
   );
@@ -156,12 +156,12 @@ export default function ItemScreen() {
           title={outlet.brand !== 'mart' ? <Wordmark brand={outlet.brand} height={18} /> : outlet.name}
           right={<IconButton name="heart" label="Save to favourites" onPress={() => haptic.tap()} />}
         />
-        <FloatingHero imageKey={item.imageKey} />
+        <FloatingHero imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} />
 
         <Animated.View entering={enter(0)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <View style={{ flex: 1, gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <VegDot veg={item.veg} />
+              <VegDot item={item} />
               <T variant="title">{item.name}</T>
             </View>
             <T variant="small" tone="textMuted">
@@ -171,6 +171,14 @@ export default function ItemScreen() {
               {outlet.name}
               {item.stockMode === 'made_to_order' && item.prepSeconds > 0 ? ` · cooked fresh · ~${mins(item.prepSeconds)} min` : item.prepSeconds === 0 ? ' · ready now' : ' · from this batch'}
             </T>
+            {item.tags.length || item.windowNote ? (
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                {item.windowNote ? <Chip label={item.windowNote} icon="clock" tone={item.availableNow ? 'neutral' : 'danger'} /> : null}
+                {item.tags.map((t) => (
+                  <Chip key={t} label={t} tone={t === 'Bestseller' ? 'accent' : 'neutral'} icon={t === 'Bestseller' ? 'flame' : undefined} />
+                ))}
+              </View>
+            ) : null}
           </View>
           <T variant="displaySm" tone="accentText">
             {formatINR(unit)}
@@ -189,7 +197,14 @@ export default function ItemScreen() {
       </Screen>
 
       <BottomBar>
-        {soldOut && mine === 0 ? (
+        {(!outlet.isOpen || !item.availableNow) && mine === 0 ? (
+          <>
+            <Button kind="outline" label={!outlet.isOpen ? `${outlet.name} · ${outlet.statusNote ?? 'Closed'}` : `${item.windowNote ?? 'Not served right now'}`} icon="clock" disabled />
+            <T variant="caption" tone="textMuted" align="center">
+              {!outlet.isOpen ? 'You can order as soon as the counter opens.' : `${item.name} is only on at certain times.`}
+            </T>
+          </>
+        ) : soldOut && mine === 0 ? (
           <>
             <Button
               kind="outline"

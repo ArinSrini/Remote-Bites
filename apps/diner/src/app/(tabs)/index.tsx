@@ -154,6 +154,18 @@ export default function Home() {
           </View>
         ) : null}
 
+        {/* Brands added by the campus admin after launch get their own section. */}
+        {[...new Set((home.data?.outlets ?? []).map((o) => o.outlet.brand))]
+          .filter((b) => !BUILT_IN.includes(b))
+          .map((b) => (
+            <View key={b} style={{ gap: 12 }}>
+              <SectionTitle brand={b} />
+              {byBrand(b).map((o) => (
+                <OutletCard key={o.outlet.id} data={o} />
+              ))}
+            </View>
+          ))}
+
         {home.isLoading ? <Skeleton /> : null}
         {home.isError ? (
           <T variant="small" tone="danger">
@@ -165,6 +177,8 @@ export default function Home() {
     </View>
   );
 }
+
+const BUILT_IN = ['mega', 'small', 'insta', 'mart', 'prints'];
 
 function Skeleton() {
   const { c } = useTheme();

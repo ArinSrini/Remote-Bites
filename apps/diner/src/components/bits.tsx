@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { clock, type SlotSnapshot } from '@remote-bites/contracts';
-import { haptic, Icon, IconButton, T, Tap, useTheme } from '@remote-bites/ui';
+import { clock, type FoodType, type SlotSnapshot } from '@remote-bites/contracts';
+import { FoodTypeMark, haptic, Icon, IconButton, T, Tap, useTheme } from '@remote-bites/ui';
 
 export function Header({ title, right, onBack }: { title?: ReactNode; right?: ReactNode; onBack?: () => void }) {
   return (
@@ -90,13 +90,9 @@ export function SlotPicker({ slots, value, onChange }: { slots: SlotSnapshot[]; 
   );
 }
 
-export function VegDot({ veg }: { veg: boolean }) {
-  const color = veg ? '#2E9E5B' : '#C2412F';
-  return (
-    <View accessibilityLabel={veg ? 'Vegetarian' : 'Non-vegetarian'} style={{ width: 14, height: 14, borderRadius: 3, borderWidth: 1.5, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-    </View>
-  );
+/** Veg, egg or non-veg, as the square mark Indian menus use. */
+export function VegDot({ item }: { item: { veg: boolean; foodType?: FoodType } }) {
+  return <FoodTypeMark type={item.foodType ?? (item.veg ? 'veg' : 'non_veg')} />;
 }
 
 export function Empty({ icon, title, body, action }: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: string; action?: ReactNode }) {

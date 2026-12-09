@@ -111,7 +111,7 @@ export default function CartScreen() {
             <Animated.View key={l.holdId ?? l.itemId} layout={layout}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                  <FoodImage imageKey={l.imageKey} size={58} />
+                  <FoodImage imageKey={l.imageKey} imageUrl={l.imageUrl} size={58} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <T variant="bodyStrong" numberOfLines={1}>

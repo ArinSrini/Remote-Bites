@@ -83,6 +83,12 @@ export function useLiveCache() {
       if (e.type === 'order.eta') {
         qc.setQueryData<Order>(keys.order(e.orderId), (d) => (d ? { ...d, eta: e.eta } : d));
       }
+      if (e.type === 'menu.published') {
+        // The kitchen just published a new menu: refetch it wherever it's on screen.
+        void qc.invalidateQueries({ queryKey: ['outlet', e.outletId] });
+        void qc.invalidateQueries({ queryKey: ['item'] });
+        void qc.invalidateQueries({ queryKey: ['home'] });
+      }
       if (e.type === 'waitlist.freed' || e.type === 'payment.refunded') {
         void qc.invalidateQueries({ queryKey: keys.cart });
         void qc.invalidateQueries({ queryKey: keys.orders });

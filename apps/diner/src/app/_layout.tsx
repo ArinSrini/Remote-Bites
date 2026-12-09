@@ -6,8 +6,11 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Role } from '@remote-bites/contracts';
-import { PrefsProvider, RealtimeProvider, SessionProvider, usePrefs, useSession } from '@remote-bites/client';
-import { fontAssets, ThemeProvider, useTheme } from '@remote-bites/ui';
+import { PrefsProvider, RealtimeProvider, resolveApiUrl, SessionProvider, usePrefs, useSession } from '@remote-bites/client';
+import { fontAssets, registerBrands, setMediaBase, ThemeProvider, useTheme } from '@remote-bites/ui';
+
+// Dish photos are served by the API at /media.
+setMediaBase(resolveApiUrl());
 import { OrderWatcher } from '@/components/order-watcher';
 import { ToastProvider } from '@/components/toast';
 
@@ -49,7 +52,11 @@ function Themed({ children }: { children: React.ReactNode }) {
 }
 
 function Navigator({ fontsLoaded }: { fontsLoaded: boolean }) {
-  const { status } = useSession();
+  const { status, api } = useSession();
+  // Names and wordmarks for brands an admin added after this build shipped.
+  useEffect(() => {
+    api.get<{ slug: string; name: string; wordmarkUrl: string | null }[]>('/brands').then(registerBrands, () => undefined);
+  }, [api]);
   const { ready } = usePrefs();
   const { c } = useTheme();
   const signedIn = status === 'signedIn';

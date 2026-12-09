@@ -6,12 +6,14 @@ import type { Cart, Eta, MenuItem, Order, Outlet, SlotSnapshot, StockSnapshot } 
 export type OutletView = Outlet & { pausedUntil: string | null };
 
 export interface HomeResponse {
-  outlets: { outlet: OutletView; eta: Eta | null; walkSeconds: number; highlights: string[]; heroImage: string }[];
+  outlets: { outlet: OutletView; eta: Eta | null; walkSeconds: number; highlights: string[]; heroImage: string; heroImageUrl: string | null }[];
   readyNow: { item: MenuItem; stock: StockSnapshot | null }[];
 }
 
 export interface OutletResponse {
   outlet: OutletView;
+  /** Menu sections in order; items point at them with categoryId. */
+  categories: { id: string; name: string; description: string }[];
   items: MenuItem[];
   stock: Record<string, StockSnapshot>;
   slots: SlotSnapshot[];

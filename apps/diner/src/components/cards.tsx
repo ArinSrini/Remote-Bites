@@ -63,7 +63,7 @@ export function OutletCard({ data }: { data: HomeResponse['outlets'][number] }) 
       style={{ height: 156, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}
     >
       <View style={{ position: 'absolute', right: -26, top: -16 }}>
-        <FoodImage imageKey={data.heroImage} size={176} />
+        <FoodImage imageKey={data.heroImage} imageUrl={data.heroImageUrl} size={176} />
       </View>
       <View style={{ position: 'absolute', left: 16, top: 16, right: 150, gap: 4 }}>
         <T variant="h2" numberOfLines={1}>
@@ -74,7 +74,7 @@ export function OutletCard({ data }: { data: HomeResponse['outlets'][number] }) 
         </T>
         {!outlet.isOpen ? (
           <View style={{ flexDirection: 'row', marginTop: 4 }}>
-            <Chip label={outlet.pausedUntil ? `Paused till ${clock(outlet.pausedUntil)}` : 'Closed'} tone="danger" />
+            <Chip label={outlet.statusNote ?? 'Closed'} tone="danger" icon="clock" />
           </View>
         ) : null}
       </View>
@@ -100,7 +100,7 @@ export function ReadyNowCard({ item, stock }: { item: MenuItem; stock: StockSnap
       style={{ width: 132, height: 150, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, overflow: 'hidden', opacity: soldOut ? 0.55 : 1 }}
     >
       <View style={{ position: 'absolute', right: -6, top: 4 }}>
-        <FoodImage imageKey={item.imageKey} size={96} />
+        <FoodImage imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} size={96} />
       </View>
       <View style={{ position: 'absolute', left: 12, bottom: 12, right: 8, gap: 2 }}>
         <T variant="smallStrong" numberOfLines={1}>
@@ -117,7 +117,7 @@ export function ReadyNowCard({ item, stock }: { item: MenuItem; stock: StockSnap
   );
 }
 
-export function SectionTitle({ brand, title, hint }: { brand?: 'mega' | 'small' | 'insta' | 'prints'; title?: string; hint?: string }) {
+export function SectionTitle({ brand, title, hint }: { brand?: string; title?: string; hint?: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
       {brand ? <Wordmark brand={brand} height={20} /> : <T variant="h2">{title}</T>}
@@ -141,7 +141,7 @@ export function OrderRow({ order }: { order: Order }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}
     >
       <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-        {first ? <FoodImage imageKey={first.imageKey} size={50} /> : null}
+        {first ? <FoodImage imageKey={first.imageKey} imageUrl={first.imageUrl} size={50} /> : null}
       </View>
       <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
         <T variant="bodyStrong" numberOfLines={1}>

@@ -187,7 +187,7 @@ export default function OrderScreen() {
         {step <= 5 && !['REFUNDED', 'CANCELLED', 'REJECTED', 'EXPIRED', 'NOT_COLLECTED'].includes(o.status) ? (
           <View style={{ alignItems: 'center' }}>
             <OrbitTracker step={step} labels={['Placed', 'Accepted', 'Preparing', 'Packed', 'Ready']} times={times} width={340}>
-              {o.lines[0] ? <FoodImage imageKey={o.lines[0].imageKey} size={124} style={{ marginTop: 10 }} /> : null}
+              {o.lines[0] ? <FoodImage imageKey={o.lines[0].imageKey} imageUrl={o.lines[0].imageUrl} size={124} style={{ marginTop: 10 }} /> : null}
             </OrbitTracker>
           </View>
         ) : null}

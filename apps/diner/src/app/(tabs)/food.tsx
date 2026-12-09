@@ -74,11 +74,11 @@ export default function Food() {
               <Animated.View key={r.item.id} entering={enter(i)}>
                 <Tap onPress={() => router.push(`/item/${r.item.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
                   <View style={{ width: 54, height: 54, borderRadius: 14, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                    <FoodImage imageKey={r.item.imageKey} size={48} />
+                    <FoodImage imageKey={r.item.imageKey} imageUrl={r.item.imageUrl} cutout={r.item.imageCutout} size={48} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <VegDot veg={r.item.veg} />
+                      <VegDot item={r.item} />
                       <T variant="bodyStrong">{r.item.name}</T>
                     </View>
                     <T variant="caption" tone="textMuted">
