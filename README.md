@@ -150,7 +150,7 @@ cd "/Users/arinsrini/Developer/Remote Bites/Remote-Bites"
 git pull
 pnpm install
 
-# 2. Start Postgres, Redis, Mailpit (sign-in emails) and MinIO
+# 2. Start Postgres, Redis and Mailpit (sign-in emails). Docker Desktop must be running.
 pnpm infra:up
 
 # 3. Create the schema and seed VIT Chennai (5 counters, menus, hours, campus graph, an admin)
