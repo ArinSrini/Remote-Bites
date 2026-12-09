@@ -1,30 +1,212 @@
-# Remote-Bites
+<p align="center">
+  <img src="docs/brand/logo-badge.png" alt="Remote Bites" width="220" />
+</p>
 
-Remote Bites is a queue-less food ordering app that aims to enhance the dining experience by eliminating the need to wait in long queues. With Remote Bites, you can conveniently order your favorite food from restaurants, cafes, and food stalls, and have it ready for pickup or delivery when you arrive.
+<h3 align="center">Order from class. Walk over when it's ready. Skip the queue.</h3>
 
-Features
-Easy Food Ordering: Browse through a wide range of restaurants and food options, and place your order with just a few taps on your smartphone.
-Customization: Customize your order by selecting specific ingredients, toppings, and preferences to ensure your meal is prepared exactly as you like it.
-Scheduled Pickup: Choose a convenient pickup time for your order, so you can arrive at the restaurant when your food is freshly prepared and ready to enjoy.
-Delivery Options: Enjoy the flexibility of having your food delivered to your doorstep. Simply provide your delivery address during the ordering process.
-Secure Payments: Make hassle-free payments using secure and reliable online payment methods, ensuring a smooth and seamless transaction.
-Order Tracking: Track the status of your order in real-time, from preparation to pickup or delivery, so you're always informed about the progress.
-Favorites and Order History: Save your favorite restaurants and meals for quick and easy reordering. Access your order history to conveniently reorder your previous meals.
-Getting Started
-To get started with Remote Bites, follow these steps:
+<p align="center">
+  Queue-less food ordering for campuses: a diner app, a kitchen app, and the API that keeps them honest.<br/>
+  Built for VIT Chennai's 1:00–2:00 lunch hour.
+</p>
 
-Install Flutter on your development machine. For detailed instructions, refer to the official Flutter documentation: Flutter Installation
-Clone the Remote Bites repository from GitHub: git clone https://github.com/your-username/remote-bites.git
-Navigate to the project directory: cd remote-bites
-Install the required dependencies by running: flutter pub get
-Launch the app on your preferred device or simulator using the Flutter CLI: flutter run
-Contributing
-We welcome contributions from the open-source community to improve Remote Bites. If you encounter any issues or have suggestions for new features, feel free to open an issue or submit a pull request. Please follow the guidelines provided in the repository for contributing.
+<p align="center">
+  <img src="docs/screens/night-orbit.png" alt="Night Orbit theme: welcome, home, live stock, live order, pickup pass" />
+</p>
 
-License
-Remote Bites is released under the MIT License. See the LICENSE file for more details.
+---
 
-Contact
-For any inquiries or support related to Remote Bites, please contact us at remotebites@example.com.
+## The problem
 
-Happy dining with Remote Bites!
+Classes end at 1:00. Lunch ends at 2:00. By the time you walk from AB1 to the food court, the queue is thirty deep, the kitchen hasn't started your dosa, and it's 1:40 before you're holding a plate.
+
+Remote Bites moves the queue into software. You order from your seat at 12:50. The kitchen gets the ticket. The app works out when your food will be plated and how long your walk is, and tells you to **leave at 1:04 so you arrive at 1:10 as it's ready**. You show a pass at the counter and go.
+
+## What's in the box
+
+| | |
+|---|---|
+| **Diner app** · `apps/diner` | iOS, Android and web. College-email sign-in, every counter's live prep, walk and ready times, menus with live stock, a cart that *holds* your food, pickup slots, payment, a live order tracker, lock-screen Live Activity, leave-now reminders, a rotating QR pass, V-Mart and Remote Prints. |
+| **Kitchen app** · `apps/merchant` | A tablet kitchen display (phone layout too). Tickets flow New → Cooking → Packed → Ready, live stock with one-tap restock, slot capacity, pause during a rush, QR scanning at hand-off. |
+| **API** · `services/api` | NestJS, Postgres and Redis. Runs as three processes from one codebase: `api`, `realtime` and `worker`. |
+| **Design system** · `packages/ui` | **Night Orbit** and its off-white twin **Daylight**, built from the Remote Bites logo: the yellow orbit, the cobalt spark, the retro lettering. |
+| **Contracts** · `packages/contracts` | Types, schemas, the order state machine and pickup-pass crypto, shared by all three. |
+
+<p align="center"><img src="docs/screens/daylight.png" alt="Daylight theme" /></p>
+
+## Engineering highlights
+
+### 1. The stock semaphore
+Ten samosas, two hundred hungry people, one lunch rush.
+
+Every batch item is a counting semaphore in Redis: `free = total − sold − held`.
+
+- **Add to cart** takes a *hold*. One atomic Lua script checks and decrements, so two taps in the same millisecond can't both get the last samosa.
+- **Remove from cart**, or let the hold expire, and the unit goes back. Holds last 8 minutes, renew while your cart is open, and are capped at 20.
+- **A verified payment** converts the hold into a sale, exactly once. Replayed webhooks are no-ops.
+- **A payment that lands after its hold expired** re-acquires the stock if it's still free, and is refunded automatically if not.
+- **Sold out?** Join a fair first-come waitlist. The next freed unit goes straight into the first person's cart.
+- **The same primitive, applied to time**: each kitchen has a capacity semaphore per 10-minute pickup slot, so scheduled orders can't overload it.
+- Postgres keeps an append-only **inventory ledger**. If Redis is lost, the counters rebuild from it. (This happened during development, and they did.)
+
+The item screen shows the semaphore directly, one dot per samosa: free, in someone's cart, yours, sold. The dots update live.
+
+**Proof:** `pnpm load:rush` signs in 300 diners and has them all tap *add* on 10 samosas at the same moment, over real HTTP:
+
+```
+  holds granted   10   (expected 10)
+  told sold out   290
+  other errors    0
+  counter after   total 20 · sold 10 · held 10 · free 0
+  wall time       384 ms for 300 concurrent requests
+PASS: never oversold, every loser got a clean answer.
+```
+
+### 2. The ETA engine: "leave at 1:04"
+Two questions, answered separately:
+
+- **When will the kitchen finish?** A list-scheduling simulation of the live queue. Each kitchen has stations with parallel cooks (two tawas, one fryer, one oven). Each item takes its station for its prep time. Orders already cooking count only their remaining time. Scheduled orders start just early enough not to block the rush. Each kitchen's speed factor learns from real *Preparing → Packed* times. Estimates come as a range (1:08–1:12) that widens the further out they are.
+- **How long is your walk?** Dijkstra over a walking graph of the campus: blocks, hostels and counters as nodes, measured walking seconds as edges.
+
+`leaveAt = readyAt − walk`. The app schedules a local "leave now" notification for that moment.
+
+### 3. A pickup pass you can't screenshot
+At payment the server issues a random per-order secret. The app derives a fresh code every 30 seconds, offline, like a TOTP: `HMAC-SHA256(secret, "rb1.<order>.<window>")`. The kitchen scans it and the server checks the MAC within ±1 window. A screenshot sent to a friend dies within a minute. If the camera fails, there's a 4-digit fallback code, rate-limited after 5 wrong attempts.
+
+### 4. Events that can't disagree with the database
+Order changes and their events are written in **one Postgres transaction** through a transactional outbox. A worker relays the outbox to a Redis stream with `FOR UPDATE SKIP LOCKED`. Every realtime process tails the stream and fans out to its own sockets, so realtime scales horizontally without a socket.io adapter and without duplicate deliveries. Stock changes, which live only in Redis, publish straight to the stream.
+
+### 5. Sign-in by membership, not by app store
+A venue (a campus now, later an office or an airport) lists email domains and the role each one grants:
+
+| Domain | Role |
+|---|---|
+| `@vitstudent.ac.in` | student |
+| `@vit.ac.in` | faculty / staff |
+| `@vitalum.ac.in` | alumni |
+| any address + invite code | guest |
+
+A 6-digit email code proves ownership. Access tokens are short-lived JWTs. Refresh tokens are random, stored hashed, rotated on every use, and reusing one revokes every session.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Apps["Apps"]
+    D[Diner app<br/>iOS · Android · web]
+    M[Kitchen app<br/>tablet · phone]
+  end
+  subgraph API["services/api: one codebase, three processes"]
+    A[api<br/>REST · auth · domain modules]
+    R[realtime<br/>socket.io gateway]
+    W[worker<br/>hold reaper · outbox relay · sweeper]
+  end
+  PG[(Postgres<br/>source of truth · ledger · outbox)]
+  RD[(Redis<br/>semaphores · holds · event stream)]
+  PAY[Razorpay<br/>or mock gateway]
+
+  D -- HTTPS --> A
+  M -- HTTPS --> A
+  D <-- WebSocket --> R
+  M <-- WebSocket --> R
+  A --> PG
+  A --> RD
+  W --> PG
+  W --> RD
+  RD -- stream --> R
+  PAY -- signed webhook --> A
+```
+
+The deep dive is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Redis keys and scripts, the order state machine, failure modes, the data model and the path to scale.
+
+<p align="center"><img src="docs/screens/kitchen-tablet.png" alt="Kitchen display on a tablet" /></p>
+
+## Run it on your Mac
+
+**You need:** Node 22+, Docker Desktop, and either Expo Go on your phone (same Wi-Fi as the Mac) or the Xcode iOS Simulator / Android Studio emulator.
+
+```bash
+# 0. Once: enable pnpm (ships with Node)
+corepack enable
+
+# 1. Get the code
+cd "/Users/arinsrini/Developer/Remote Bites/Remote-Bites"
+git pull
+pnpm install
+
+# 2. Start Postgres, Redis, Mailpit (sign-in emails) and MinIO
+pnpm infra:up
+
+# 3. Create the schema and seed VIT Chennai (5 counters, menus, campus graph)
+pnpm db:migrate
+pnpm db:seed
+
+# 4. Start the API (api + realtime + worker in one process for dev)
+pnpm dev:api              # http://localhost:4000/health
+```
+
+Then, in two more terminals:
+
+```bash
+pnpm dev:diner            # press i for iOS Simulator, a for Android, w for web,
+                          # or scan the QR with Expo Go on your phone
+pnpm dev:merchant         # same, on port 8082; open it on an iPad or a browser window
+```
+
+**Signing in.** In the diner app use any `@vitstudent.ac.in`, `@vit.ac.in` or `@vitalum.ac.in` address. In development the code shows up as a "tap to use" chip, and every email also lands in Mailpit at http://localhost:8025. In the kitchen app, tap a counter (for example `gymkhana`) and do the same.
+
+**Try the whole loop.** In the diner app, set your spot to AB1, open Gymkhana Canteen, hold a samosa, pay (the mock gateway needs no account), then watch the order move in the diner app as you tap Accept → Start cooking → Mark packed → Mark ready on the kitchen board. Scan the pass, or type the order number and 4-digit code.
+
+**Phone on Wi-Fi.** The apps find the API automatically at your Mac's LAN address, port 4000. If your Mac firewall asks, allow Node. To point elsewhere, set `EXPO_PUBLIC_API_URL`.
+
+**Tests**
+
+```bash
+pnpm --filter @remote-bites/contracts test   # state machine, pass crypto
+pnpm test:api                                 # semaphore + ETA, plus the e2e loop if the API is running
+pnpm load:rush                                # 300 diners vs 10 samosas over HTTP
+```
+
+### Optional
+- **Razorpay test mode.** Put test keys in `services/api/.env` (see `.env.example`). Checkout switches from the mock gateway to Razorpay Checkout, and `POST /payments/webhooks/razorpay` verifies Razorpay's webhook signature.
+- **iOS Live Activity.** The lock-screen and Dynamic Island view uses `expo-widgets`, which needs a development build: `cd apps/diner && npx expo run:ios`. In Expo Go the app quietly skips it. Android shows an ongoing notification instead.
+- **Google sign-in.** Set `GOOGLE_CLIENT_IDS` on the API. It accepts Google ID tokens whose email passes the same domain rules.
+
+## Project layout
+
+```
+apps/diner           Expo Router app for diners
+apps/merchant        Expo Router kitchen display
+services/api         NestJS API · db/migrations · src/db/seed.ts
+packages/contracts   shared types, zod schemas, order state machine, pass crypto
+packages/ui          Night Orbit / Daylight design system
+packages/client      API client, session, realtime, prefs (shared by both apps)
+tools/load           lunch-rush load test (Node) · tools/k6 (k6 version)
+docs                 architecture, brand assets, screenshots
+```
+
+## Beyond campus
+
+Nothing here is specific to a college except the seed data:
+
+- **Offices.** People stuck on calls until 1:00 order at 12:45. Domain rules become `@company.com`, and the campus graph becomes floors and lifts.
+- **Airports.** Order at security, collect at the gate. The walking graph becomes terminals and gates, and boarding time becomes the deadline the ETA engine plans around.
+- **Hospitals, stadiums, tech parks.** Anywhere there's a fixed rush, a short walk and a long queue.
+
+Adding a venue is rows, not code: domain rules, a walking graph, counters and menus.
+
+## Path to scale
+
+The API is a modular monolith on purpose. Each module owns its tables and talks to the others through events, so any one can become a service when load demands it:
+
+1. **realtime** already runs as its own process. Scale it horizontally first.
+2. **inventory** (the Redis semaphores) is next: shard by venue with Redis hash tags.
+3. Swap Redis Streams for Kafka behind the `EventBus` interface when you need replay across regions.
+4. Split **payments** out when a second gateway or a wallet arrives.
+
+## Story
+
+Remote Bites started in **July 2023** at VIT Chennai as a concept and a Figma prototype, after too many lunch hours lost to the queue. In **2026** it was engineered into this: two apps, a shared API, and a lunch rush that never oversells a samosa.
+
+## License
+
+MIT © Arindham S
