@@ -9,3 +9,8 @@ nodeLinker: hoisted
 onlyBuiltDependencies:
   - "@swc/core"
   - esbuild
+
+# One copy of each native module across the monorepo, at the versions Expo SDK 58 expects.
+overrides:
+  react-native: 0.88.1
+  react-native-svg: 15.16.0
