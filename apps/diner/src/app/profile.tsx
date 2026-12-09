@@ -9,6 +9,7 @@ import { Header } from '@/components/bits';
 import { placeLabel } from '@/lib/campus';
 import { ensurePermission } from '@/lib/notify';
 import { useCampus, useOrders } from '@/lib/queries';
+import { goTab } from '@/lib/nav';
 import { formatINR } from '@remote-bites/contracts';
 
 const ROLE: Record<string, string> = { student: 'Student', faculty: 'Faculty', staff: 'Staff', alumni: 'Alumni', guest: 'Guest' };
@@ -186,7 +187,7 @@ export default function Profile() {
       </Section>
 
       <Section title="Orders & payments">
-        <Row icon="receipt" label="Order history" value={`${(orders.data ?? []).length} ${(orders.data ?? []).length === 1 ? 'order' : 'orders'}`} onPress={() => router.push('/orders')} />
+        <Row icon="receipt" label="Order history" value={`${(orders.data ?? []).length} ${(orders.data ?? []).length === 1 ? 'order' : 'orders'}`} onPress={() => goTab('/orders')} />
         <Divider />
         <Row icon="shield" label="Payments" value="UPI, cards and wallets via Razorpay" />
         <Divider />

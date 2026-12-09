@@ -10,6 +10,7 @@ import { Empty, Header, SlotPicker, Stepper } from '@/components/bits';
 import { useCountdown } from '@/components/cart-pill';
 import { useToast } from '@/components/toast';
 import { mins, placeLabel } from '@/lib/campus';
+import { goTab } from '@/lib/nav';
 import { keys, useCampus, useCart, useOutlet } from '@/lib/queries';
 import type { CheckoutResponse } from '@/lib/types';
 
@@ -74,7 +75,7 @@ export default function CartScreen() {
     return (
       <Screen>
         <Header title="Your cart" />
-        <Empty icon="food" title="Nothing held yet" body="Add something and it's reserved for you for 8 minutes while you decide." action={<Button label="Browse food" kind="secondary" onPress={() => router.replace('/food')} />} />
+        <Empty icon="food" title="Nothing held yet" body="Add something and it's reserved for you for 8 minutes while you decide." action={<Button label="Browse food" kind="secondary" onPress={() => goTab('/food')} />} />
       </Screen>
     );
   }

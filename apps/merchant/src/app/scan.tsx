@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Order } from '@remote-bites/contracts';
@@ -23,6 +23,25 @@ export default function Scan() {
   const [orderCode, setOrderCode] = useState('');
   const [pin, setPin] = useState('');
   const locked = useRef(false);
+  const [backIn, setBackIn] = useState<number | null>(null);
+
+  // After a hand-off, return to the board on its own unless they choose to scan the next one.
+  useEffect(() => {
+    if (backIn === null) return;
+    if (backIn <= 0) {
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+      return;
+    }
+    const t = setTimeout(() => setBackIn((s) => (s === null ? null : s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [backIn]);
+
+  const scanNext = () => {
+    setBackIn(null);
+    setResult(null);
+    locked.current = false;
+  };
 
   const verify = async (body: { token: string } | { orderCode: string; pickupCode: string }) => {
     if (locked.current) return;
@@ -30,12 +49,14 @@ export default function Scan() {
     try {
       const order = await api.post<Order>('/merchant/pickup/verify', body);
       haptic.success();
-      setResult({ ok: true, title: `Hand over #${order.code.replace('RB-', '')}`, body: `${order.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')} · ${order.dinerName}`, order });
+      setResult({ ok: true, title: `Handed over #${order.code.replace('RB-', '')}`, body: `${order.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')} · ${order.dinerName}`, order });
+      setOrderCode('');
+      setPin('');
+      setBackIn(3);
       void qc.invalidateQueries({ queryKey: BOARD });
     } catch (e) {
       haptic.warn();
       setResult({ ok: false, title: 'Not valid', body: e instanceof ApiError ? e.message : 'Try again.' });
-    } finally {
       setTimeout(() => (locked.current = false), 1500);
     }
   };
@@ -70,16 +91,29 @@ export default function Scan() {
       </View>
 
       {result ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, backgroundColor: result.ok ? c.accent : c.dangerSoft, borderWidth: 1, borderColor: result.ok ? c.accent : c.danger }}>
-          {result.ok && result.order?.lines[0] ? <FoodImage imageKey={result.order.lines[0].imageKey} size={48} /> : <Icon name={result.ok ? 'check' : 'x'} size={28} color={result.ok ? c.onAccent : c.danger} />}
-          <View style={{ flex: 1 }}>
-            <T variant="h2" color={result.ok ? c.onAccent : c.danger}>
-              {result.title}
-            </T>
-            <T variant="small" color={result.ok ? c.onAccent : c.textSoft}>
-              {result.body}
-            </T>
+        <View style={{ gap: 10, padding: 16, borderRadius: 20, backgroundColor: result.ok ? c.accent : c.dangerSoft, borderWidth: 1, borderColor: result.ok ? c.accent : c.danger }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {result.ok && result.order?.lines[0] ? (
+              <FoodImage imageKey={result.order.lines[0].imageKey} imageUrl={result.order.lines[0].imageUrl} size={52} />
+            ) : (
+              <Icon name={result.ok ? 'check' : 'x'} size={28} color={result.ok ? c.onAccent : c.danger} />
+            )}
+            <View style={{ flex: 1 }}>
+              <T variant="h2" color={result.ok ? c.onAccent : c.danger}>
+                {result.title}
+              </T>
+              <T variant="small" color={result.ok ? c.onAccent : c.textSoft}>
+                {result.body}
+              </T>
+            </View>
+            {result.ok ? <Icon name="check" size={30} color={c.onAccent} strokeWidth={2.6} /> : null}
           </View>
+          {result.ok ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button label="Scan next" size="sm" kind="secondary" icon="scan" onPress={scanNext} style={{ flex: 1 }} />
+              <Button label={`Back to orders${backIn ? ` · ${backIn}` : ''}`} size="sm" kind="secondary" onPress={() => setBackIn(0)} style={{ flex: 1 }} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 

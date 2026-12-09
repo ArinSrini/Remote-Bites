@@ -53,7 +53,13 @@ export function useOrders() {
 
 export function useOrder(id: string) {
   const { api } = useSession();
-  return useQuery({ queryKey: keys.order(id), queryFn: () => api.get<Order>(`/orders/${id}`), enabled: Boolean(id) });
+  return useQuery({
+    queryKey: keys.order(id),
+    queryFn: () => api.get<Order>(`/orders/${id}`),
+    enabled: Boolean(id),
+    // Realtime pushes every change; polling while it's live covers a dropped socket.
+    refetchInterval: (q) => (q.state.data && ACTIVE.includes(q.state.data.status) ? 5_000 : false),
+  });
 }
 
 export const ACTIVE = ['PLACED', 'ACCEPTED', 'PREPARING', 'PACKED', 'READY'];

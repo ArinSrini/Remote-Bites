@@ -2,41 +2,48 @@ import { TabList, Tabs, TabSlot, TabTrigger, type TabTriggerSlotProps } from 'ex
 import { type ComponentRef, forwardRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Glass, haptic, Icon, type IconName, Monogram, T, useTheme } from '@remote-bites/ui';
+import { Glass, haptic, Monogram, T, TabIcon, type TabIconName, useTheme } from '@remote-bites/ui';
 import { ACTIVE, useOrders } from '@/lib/queries';
 
-/** Floating glass tab bar: content scrolls underneath, the monogram is home. */
+const TABS = [
+  { name: 'index', href: '/', label: 'Home', icon: 'home' },
+  { name: 'food', href: '/food', label: 'Food', icon: 'meals' },
+  { name: 'mart', href: '/mart', label: 'V-Mart', icon: 'mart' },
+  { name: 'prints', href: '/prints', label: 'Prints', icon: 'prints' },
+  { name: 'orders', href: '/orders', label: 'Orders', icon: 'orders' },
+] as const;
+
+/**
+ * Floating glass tab bar: content scrolls underneath, the monogram is home.
+ *
+ * expo-router/ui only registers tabs from TabTriggers that are direct children
+ * of TabList, so the routes are declared in a hidden list and the visible bar
+ * uses triggers by name (which switch to an existing tab).
+ */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
     <Tabs>
       <TabSlot style={{ flex: 1 }} />
-      <TabList asChild>
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(insets.bottom, 12) + 4 }}>
-          <Glass style={{ flex: 1, height: 68, flexDirection: 'row', alignItems: 'center' }}>
-            <TabTrigger name="index" href="/" asChild>
-              <TabButton icon="home" label="Home" monogram />
-            </TabTrigger>
-            <TabTrigger name="food" href="/food" asChild>
-              <TabButton icon="food" label="Food" />
-            </TabTrigger>
-            <TabTrigger name="mart" href="/mart" asChild>
-              <TabButton icon="mart" label="V-Mart" />
-            </TabTrigger>
-            <TabTrigger name="prints" href="/prints" asChild>
-              <TabButton icon="print" label="Prints" />
-            </TabTrigger>
-            <TabTrigger name="orders" href="/orders" asChild>
-              <TabButton icon="orders" label="Orders" live />
-            </TabTrigger>
-          </Glass>
-        </View>
+      <TabList style={{ display: 'none' }}>
+        {TABS.map((t) => (
+          <TabTrigger key={t.name} name={t.name} href={t.href} />
+        ))}
       </TabList>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(insets.bottom, 12) + 4 }}>
+        <Glass style={{ flex: 1, height: 68, flexDirection: 'row', alignItems: 'center' }}>
+          {TABS.map((t) => (
+            <TabTrigger key={t.name} name={t.name} asChild>
+              <TabButton icon={t.icon} label={t.label} monogram={t.name === 'index'} live={t.name === 'orders'} />
+            </TabTrigger>
+          ))}
+        </Glass>
+      </View>
     </Tabs>
   );
 }
 
-type Props = TabTriggerSlotProps & { icon: IconName; label: string; monogram?: boolean; live?: boolean };
+type Props = TabTriggerSlotProps & { icon: TabIconName; label: string; monogram?: boolean; live?: boolean };
 
 const TabButton = forwardRef<ComponentRef<typeof Pressable>, Props>(function TabButton({ icon, label, monogram, live, isFocused, onPress, ...rest }, ref) {
   const { c } = useTheme();
@@ -53,6 +60,7 @@ const TabButton = forwardRef<ComponentRef<typeof Pressable>, Props>(function Tab
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
+      hitSlop={4}
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%', gap: 3 }}
     >
       {monogram ? (
@@ -61,7 +69,7 @@ const TabButton = forwardRef<ComponentRef<typeof Pressable>, Props>(function Tab
         </View>
       ) : (
         <>
-          <Icon name={icon} size={23} color={isFocused ? c.text : c.textMuted} strokeWidth={isFocused ? 2.1 : 1.8} />
+          <TabIcon name={icon} size={24} active={Boolean(isFocused)} />
           <T variant="caption" style={{ fontSize: 10 }} tone={isFocused ? 'text' : 'textMuted'}>
             {label}
           </T>

@@ -1,22 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR, type MenuItem, type StockSnapshot } from '@remote-bites/contracts';
 import { usePrefs, useSession } from '@remote-bites/client';
-import { enter, FoodImage, Icon, Screen, StockBadge, T, Tap, useTheme } from '@remote-bites/ui';
+import { brandName, enter, FoodImage, Icon, Screen, StockBadge, T, TabIcon, type TabIconName, Tap, useTheme } from '@remote-bites/ui';
 import { OutletCard } from '@/components/cards';
 import { CartPill } from '@/components/cart-pill';
 import { VegDot } from '@/components/bits';
 import { useHome } from '@/lib/queries';
 
-const FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'mega', label: 'Meals' },
-  { key: 'small', label: 'Snacks' },
-  { key: 'insta', label: 'Ready now' },
-] as const;
+const FILTERS: { key: string; label: string; icon: TabIconName | null }[] = [
+  { key: 'all', label: 'All', icon: null },
+  { key: 'mega', label: 'Meals', icon: 'meals' },
+  { key: 'small', label: 'Snacks', icon: 'snacks' },
+  { key: 'insta', label: 'Ready now', icon: 'readyNow' },
+];
+const NOT_FOOD = ['mart', 'prints'];
 
 export default function Food() {
   const { c } = useTheme();
@@ -39,7 +40,13 @@ export default function Food() {
     enabled: q.trim().length >= 2,
   });
 
-  const outlets = (home.data?.outlets ?? []).filter((o) => o.outlet.brand !== 'mart' && o.outlet.brand !== 'prints' && (filter === 'all' || o.outlet.brand === filter));
+  const food = (home.data?.outlets ?? []).filter((o) => !NOT_FOOD.includes(o.outlet.brand));
+  // Brands an admin added get their own chip.
+  const extra = [...new Set(food.map((o) => o.outlet.brand))]
+    .filter((b) => !FILTERS.some((f) => f.key === b))
+    .map((b) => ({ key: b, label: brandName(b), icon: 'meals' as TabIconName }));
+  const filters = [...FILTERS, ...extra];
+  const outlets = food.filter((o) => filter === 'all' || o.outlet.brand === filter);
   const results = (search.data ?? []).filter((r) => !prefs.vegOnly || r.item.veg);
 
   return (
@@ -97,18 +104,30 @@ export default function Food() {
           </View>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {FILTERS.map((f) => {
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20, flexGrow: 0 }}>
+              {filters.map((f) => {
                 const on = f.key === filter;
                 return (
-                  <Tap key={f.key} onPress={() => setFilter(f.key)} accessibilityState={{ selected: on }} style={{ paddingHorizontal: 14, height: 38, borderRadius: 19, justifyContent: 'center', backgroundColor: on ? c.text : c.surface, borderWidth: 1, borderColor: on ? c.text : c.line }}>
-                    <T variant="smallStrong" color={on ? c.bg : c.text}>
+                  <Tap
+                    key={f.key}
+                    onPress={() => setFilter(f.key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: f.icon ? 10 : 16, paddingRight: 16, height: 42, borderRadius: 21, backgroundColor: on ? c.powder : c.surface, borderWidth: 1, borderColor: on ? c.powder : c.line }}
+                  >
+                    {f.icon ? <TabIcon name={f.icon} size={22} active={on} color={on ? c.onPowder : undefined} /> : null}
+                    <T variant="smallStrong" color={on ? c.onPowder : c.text}>
                       {f.label}
                     </T>
                   </Tap>
                 );
               })}
-            </View>
+            </ScrollView>
+            {home.data && outlets.length === 0 ? (
+              <T variant="body" tone="textMuted" align="center" style={{ paddingVertical: 24 }}>
+                Nothing here right now. Try All.
+              </T>
+            ) : null}
             <View style={{ gap: 12 }}>
               {outlets.map((o, i) => (
                 <Animated.View key={o.outlet.id} entering={enter(i)}>

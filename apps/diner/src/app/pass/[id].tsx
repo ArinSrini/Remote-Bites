@@ -6,9 +6,11 @@ import QRCode from 'react-native-qrcode-svg';
 import Svg, { Rect } from 'react-native-svg';
 import { buildPassToken, clock, formatINR, PASS_WINDOW_SECONDS, passWindow, secondsLeftInWindow, STATUS_COPY } from '@remote-bites/contracts';
 import { useRoom, useSession } from '@remote-bites/client';
-import { Chip, enter, LiveDot, Logo, MONOGRAM, Screen, T, useTheme } from '@remote-bites/ui';
+import { Button, Chip, enter, LiveDot, Logo, MONOGRAM, Screen, T, useTheme } from '@remote-bites/ui';
 import { Header } from '@/components/bits';
-import { useOrder } from '@/lib/queries';
+import { CollectedOverlay, useJustCollected } from '@/components/collected';
+import { goHome } from '@/lib/nav';
+import { ACTIVE, useOrder } from '@/lib/queries';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
@@ -41,13 +43,34 @@ export default function PassScreen() {
   }, []);
 
   const o = q.data;
+  const [justCollected, stay] = useJustCollected(o);
   if (!o) return <Screen><Header /></Screen>;
+
+  // A pass only means something while the order is live or just handed over.
+  if (!ACTIVE.includes(o.status) && o.status !== 'COLLECTED') {
+    return (
+      <Screen bottomInset={40}>
+        <Header />
+        <View style={{ gap: 8, paddingTop: 20 }}>
+          <T variant="label" tone="danger">
+            {STATUS_COPY[o.status].title}
+          </T>
+          <T variant="display">This pass isn't active</T>
+          <T variant="body" tone="textMuted">
+            {o.status === 'PENDING_PAYMENT' ? 'Finish paying to get your pass.' : `${o.code} at ${o.outletName} is ${STATUS_COPY[o.status].short.toLowerCase()}. Any payment is refunded in full.`}
+          </T>
+        </View>
+        <Button label="Back to home" icon="home" onPress={goHome} />
+      </Screen>
+    );
+  }
   const token = o.passSecret ? buildPassToken(o.passSecret, o.id, passWindow(now)) : null;
   const left = secondsLeftInWindow(now);
   const ready = o.status === 'READY';
   const done = o.status === 'COLLECTED';
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen bottomInset={40}>
       <Header
         title={
@@ -131,8 +154,9 @@ export default function PassScreen() {
         </View>
       </View>
       {done ? (
-        <View style={{ alignItems: 'center' }}>
+        <View style={{ alignItems: 'center', gap: 12 }}>
           <Chip label="Handed over. Enjoy!" tone="success" icon="check" />
+          <Button label="Back to home" icon="home" onPress={goHome} style={{ alignSelf: 'stretch' }} />
         </View>
       ) : (
         <T variant="caption" tone="textFaint" align="center">
@@ -140,5 +164,7 @@ export default function PassScreen() {
         </T>
       )}
     </Screen>
+    {justCollected ? <CollectedOverlay order={o} onStay={stay} /> : null}
+    </View>
   );
 }

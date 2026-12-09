@@ -9,6 +9,8 @@ import { BottomBar, Button, Card, enter, FoodImage, LiveDot, Monogram, OrbitTrac
 import { Header } from '@/components/bits';
 import { useToast } from '@/components/toast';
 import { mins } from '@/lib/campus';
+import { CollectedOverlay, useJustCollected } from '@/components/collected';
+import { goHome } from '@/lib/nav';
 import { keys, useOrder } from '@/lib/queries';
 
 function useNow(ms = 15_000) {
@@ -122,6 +124,7 @@ export default function OrderScreen() {
   useRoom({ orderId: id });
 
   const o = q.data;
+  const [justCollected, stay] = useJustCollected(o);
   if (!o) return <Screen><Header /></Screen>;
 
   const step = o.status === 'COLLECTED' ? 5 : Math.max(0, orbitIndex(o.status));
@@ -136,20 +139,29 @@ export default function OrderScreen() {
   });
   const readyMin = o.eta ? Math.max(0, Math.ceil((new Date(o.eta.readyAt).getTime() - now) / 60_000)) : null;
 
+  const ended: Partial<Record<string, string>> = {
+    COLLECTED: 'Enjoy your meal',
+    REFUNDED: 'Refunded',
+    CANCELLED: 'Cancelled',
+    REJECTED: "The kitchen couldn't take it",
+    EXPIRED: "Payment didn't go through",
+    NOT_COLLECTED: 'Not collected',
+  };
   const headline =
-    o.status === 'READY'
+    ended[o.status] ??
+    (o.status === 'READY'
       ? 'Ready now'
-      : o.status === 'COLLECTED'
-        ? 'Enjoy your meal'
-        : o.status === 'REFUNDED' || o.status === 'CANCELLED' || o.status === 'REJECTED'
-          ? 'Refunded'
-          : o.status === 'PENDING_PAYMENT'
-            ? 'Waiting for payment'
-            : readyMin !== null
-              ? readyMin <= 1
-                ? 'Almost ready'
-                : `Ready in ${readyMin} min`
-              : 'In the queue';
+      : o.status === 'PENDING_PAYMENT'
+        ? 'Waiting for payment'
+        : readyMin !== null
+          ? readyMin <= 1
+            ? 'Almost ready'
+            : `Ready in ${readyMin} min`
+          : 'In the queue');
+  const endNote: Partial<Record<string, string>> = {
+    EXPIRED: "The payment window closed before it was confirmed. You weren't charged; if money left your account it comes back automatically.",
+    NOT_COLLECTED: 'It was kept warm for 15 minutes after it was ready. Talk to the counter if you were on your way.',
+  };
 
   const cancel = async () => {
     try {
@@ -164,8 +176,8 @@ export default function OrderScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen bottomInset={live ? 130 : 60}>
-        <Header title={`Order ${o.code} · ${o.outletName}`} onBack={() => (router.canGoBack() ? router.back() : router.replace('/orders'))} />
+      <Screen bottomInset={o.status === 'PENDING_PAYMENT' ? 60 : 130}>
+        <Header title={`Order ${o.code} · ${o.outletName}`} onBack={() => (router.canGoBack() ? router.back() : goHome())} />
 
         <Animated.View entering={enter(0)} style={{ gap: 4 }}>
           {live ? (
@@ -199,6 +211,14 @@ export default function OrderScreen() {
             </T>
             <T variant="small" tone="textMuted">
               {refundNote ?? 'Your payment is on its way back.'} UPI refunds usually land within minutes.
+            </T>
+          </Card>
+        ) : null}
+
+        {endNote[o.status] ? (
+          <Card style={{ gap: 6 }}>
+            <T variant="small" tone="textMuted">
+              {endNote[o.status]}
             </T>
           </Card>
         ) : null}
@@ -243,7 +263,15 @@ export default function OrderScreen() {
             )}
           </View>
         </BottomBar>
+      ) : o.status !== 'PENDING_PAYMENT' ? (
+        <BottomBar>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Home" kind="secondary" icon="home" onPress={goHome} style={{ flex: 1 }} />
+            <Button label="Order again" onPress={() => router.push(`/outlet/${o.outletId}`)} style={{ flex: 1.6 }} />
+          </View>
+        </BottomBar>
       ) : null}
+      {justCollected ? <CollectedOverlay order={o} onStay={stay} /> : null}
     </View>
   );
 }

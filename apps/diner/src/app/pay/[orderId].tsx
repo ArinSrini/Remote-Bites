@@ -7,6 +7,7 @@ import { useSession } from '@remote-bites/client';
 import { haptic, IconButton, T, useTheme } from '@remote-bites/ui';
 import { PaymentFrame } from '@/components/payment-frame';
 import { useToast } from '@/components/toast';
+import { openOrderFresh } from '@/lib/nav';
 import { keys } from '@/lib/queries';
 
 /**
@@ -50,7 +51,8 @@ export default function PayScreen() {
         haptic.success();
         void qc.invalidateQueries({ queryKey: keys.orders });
         void qc.invalidateQueries({ queryKey: keys.cart });
-        router.replace(`/order/${orderId}`);
+        // The cart is spent: open the order straight on top of Home, so Back goes Home.
+        openOrderFresh(orderId);
       } else if (msg.status === 'cancelled') {
         void abandon();
       } else if (msg.status === 'failed') {

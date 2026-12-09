@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { clock, type Order, orbitIndex, type RealtimeEvent, STATUS_COPY } from '@remote-bites/contracts';
 import { usePrefs, useRealtimeEvent } from '@remote-bites/client';
@@ -30,6 +30,7 @@ export function OrderWatcher() {
   const { prefs } = usePrefs();
   const qc = useQueryClient();
   const { data: orders } = useOrders();
+  const pathname = usePathname();
 
   // Re-attach lock-screen views and reminders for orders already in flight at launch.
   useEffect(() => {
@@ -54,6 +55,9 @@ export function OrderWatcher() {
         if (o.status === 'READY') {
           toast({ title: 'Ready on the counter', body: `${o.outletName} · ${o.code}. Show your pass.`, icon: 'ticket', tone: 'accent', onPress: () => router.push(`/pass/${o.id}`) });
           void notifyNow('Your food is ready', `${o.outletName} · ${o.code}. Show your pass at the counter.`, o.id);
+        } else if (o.status === 'COLLECTED' && !pathname.includes(o.id)) {
+          // The order and pass screens celebrate on their own; elsewhere, a quiet note.
+          toast({ title: 'Collected. Enjoy!', body: `${o.outletName} · ${o.code}`, icon: 'check', tone: 'accent' });
         } else if (prefs.stepUpdates && (o.status === 'ACCEPTED' || o.status === 'PREPARING')) {
           toast({ title: STATUS_COPY[o.status].title, body: `${o.outletName} · ${o.code}`, icon: 'flame' });
         }
@@ -73,7 +77,7 @@ export function OrderWatcher() {
         toast({ title: 'Refunded in full', body: e.reason, icon: 'refresh', tone: 'danger', onPress: () => router.push(`/order/${e.orderId}`) });
       }
     },
-    [qc, toast, prefs.leaveReminders, prefs.stepUpdates],
+    [qc, toast, prefs.leaveReminders, prefs.stepUpdates, pathname],
   );
   useRealtimeEvent(onEvent);
   return null;

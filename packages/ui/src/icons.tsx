@@ -3,7 +3,7 @@ import { useTheme } from './theme';
 
 /** One stroke-icon set, drawn on a 24px grid with round caps, so every icon has the same weight. */
 const P: Record<string, string[]> = {
-  home: ['M4 11h16a8 8 0 0 1-16 0z', 'M8 7c0-2 2-2 2-4', 'M13 7c0-2 2-2 2-4'],
+  home: ['M4.5 10.5 12 4.5l7.5 6V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19z', 'M10 20.5v-4.5a2 2 0 0 1 4 0v4.5'],
   food: ['M4 11h16a8 8 0 0 1-16 0z'],
   snack: ['M12 3l8 16H4z'],
   bolt: ['M13 2L4 14h7l-1 8 9-12h-7z'],

@@ -7,3 +7,4 @@ export * from './controls';
 export * from './orbit';
 export * from './stock';
 export * from './layout';
+export * from './glyphs';

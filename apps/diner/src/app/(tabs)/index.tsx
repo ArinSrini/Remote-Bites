@@ -1,9 +1,10 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { clock } from '@remote-bites/contracts';
 import { usePrefs, useSession } from '@remote-bites/client';
-import { enter, Icon, IconButton, type IconName, Screen, T, Tap, useTheme } from '@remote-bites/ui';
+import { enter, Icon, IconButton, Screen, T, TabIcon, type TabIconName, Tap, useTheme } from '@remote-bites/ui';
 import { LiveOrderCard, OutletCard, ReadyNowCard, SectionTitle } from '@/components/cards';
 import { CartPill } from '@/components/cart-pill';
 import { placeLabel } from '@/lib/campus';
@@ -19,12 +20,12 @@ function greeting(d = new Date()) {
   return `${day} · late bites`;
 }
 
-const CATEGORIES: { label: string; icon: IconName; href: string }[] = [
-  { label: 'Meals', icon: 'food', href: '/food?brand=mega' },
-  { label: 'Snacks', icon: 'snack', href: '/food?brand=small' },
-  { label: 'Ready now', icon: 'bolt', href: '/food?brand=insta' },
-  { label: 'V-Mart', icon: 'mart', href: '/mart' },
-  { label: 'Prints', icon: 'print', href: '/prints' },
+const CATEGORIES: { label: string; icon: TabIconName; go: () => void }[] = [
+  { label: 'Meals', icon: 'meals', go: () => router.navigate({ pathname: '/food', params: { brand: 'mega' } }) },
+  { label: 'Snacks', icon: 'snacks', go: () => router.navigate({ pathname: '/food', params: { brand: 'small' } }) },
+  { label: 'Ready now', icon: 'readyNow', go: () => router.navigate({ pathname: '/food', params: { brand: 'insta' } }) },
+  { label: 'V-Mart', icon: 'mart', go: () => router.navigate('/mart') },
+  { label: 'Prints', icon: 'prints', go: () => router.navigate('/prints') },
 ];
 
 export default function Home() {
@@ -34,6 +35,11 @@ export default function Home() {
   const campus = useCampus();
   const home = useHome();
   const orders = useOrders();
+  useFocusEffect(
+    useCallback(() => {
+      void orders.refetch();
+    }, [orders.refetch]),
+  );
   const live = (orders.data ?? []).filter((o) => ACTIVE.includes(o.status));
   const initials = (user?.name ?? 'RB')
     .split(' ')
@@ -71,7 +77,7 @@ export default function Home() {
             </T>
           </Tap>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <IconButton name="search" label="Search" onPress={() => router.push('/food?search=1')} />
+            <IconButton name="search" label="Search" onPress={() => router.navigate({ pathname: '/food', params: { search: '1' } })} />
             <Tap
               onPress={() => router.push('/profile')}
               accessibilityLabel="Profile and settings"
@@ -102,23 +108,26 @@ export default function Home() {
         ))}
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {CATEGORIES.map((cat, i) => (
+          {CATEGORIES.map((cat) => (
             <Tap
               key={cat.label}
-              onPress={() => router.push(cat.href as never)}
+              onPress={cat.go}
+              accessibilityRole="button"
+              accessibilityLabel={cat.label}
               style={{
                 flex: 1,
                 alignItems: 'center',
-                gap: 6,
-                paddingVertical: 11,
-                borderRadius: 16,
-                backgroundColor: i === 0 ? c.powder : c.surface,
-                borderWidth: i === 0 ? 0 : 1,
+                gap: 7,
+                paddingTop: 12,
+                paddingBottom: 10,
+                borderRadius: 18,
+                backgroundColor: c.surface,
+                borderWidth: 1,
                 borderColor: c.line,
               }}
             >
-              <Icon name={cat.icon} size={22} color={i === 0 ? c.onPowder : c.text} />
-              <T variant="caption" color={i === 0 ? c.onPowder : c.text} style={{ fontSize: 11 }}>
+              <TabIcon name={cat.icon} size={30} active />
+              <T variant="caption" style={{ fontSize: 11 }} numberOfLines={1}>
                 {cat.label}
               </T>
             </Tap>
