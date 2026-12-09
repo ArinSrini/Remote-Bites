@@ -14,7 +14,7 @@ type Opt = MenuItem['options'];
 
 const NODES: [id: string, label: string, kind: string, x: number, y: number][] = [
   ['gate', 'Main Gate', 'gate', 500, 960],
-  ['admin', 'Admin Block', 'block', 500, 830],
+  ['admin', 'Admin Block', 'block', 580, 830],
   ['library', 'Central Library', 'block', 380, 700],
   ['quad', 'Central Quad', 'landmark', 500, 560],
   ['ab1', 'AB1', 'block', 250, 560],
@@ -23,7 +23,7 @@ const NODES: [id: string, label: string, kind: string, x: number, y: number][] =
   ['insta-cafe', 'Insta Café · AB1', 'food', 250, 450],
   ['foodcourt', 'Food Court', 'food', 760, 400],
   ['gymkhana', 'Gymkhana', 'food', 230, 250],
-  ['prints', 'Remote Prints', 'food', 330, 790],
+  ['prints', 'Remote Prints', 'food', 170, 820],
   ['vmart', 'V-Mart', 'food', 760, 220],
   ['mh', "Men's Hostel", 'hostel', 820, 90],
   ['lh', "Ladies' Hostel", 'hostel', 170, 90],
