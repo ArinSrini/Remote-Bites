@@ -187,6 +187,7 @@ pnpm dev:merchant         # same, on port 8082; open it on an iPad or a browser 
 pnpm --filter @remote-bites/contracts test   # state machine, pass crypto, opening hours, menu diffs
 pnpm test:api                                 # semaphore + ETA, plus the e2e loop and menu studio/admin e2e if the API is running
 pnpm load:rush                                # 300 diners vs 10 samosas over HTTP
+pnpm load:lunch 1000 40                       # 1,000 students browsing and ordering for 40 s
 ```
 
 ### Optional
@@ -216,6 +217,20 @@ Nothing here is specific to a college except the seed data:
 - **Hospitals, stadiums, tech parks.** Anywhere there's a fixed rush, a short walk and a long queue.
 
 Adding a venue is rows, not code, and now it's screens too: an admin draws the walking graph, adds counters, and hands each one to its Staff, who build their own menus.
+
+## How much traffic
+
+Measured on a small 2-vCPU, 8 GB machine running everything at once (one API process, Postgres, Redis and the load generator):
+
+| Scenario | Result |
+|---|---|
+| Students using the app at once (browse, open a counter and a dish, add to cart, check the ready time, 40% pay; ~6 s between taps) | **1,000: p95 30 ms, 0 errors, ~575 paid orders/min** · 2,000: still 0 errors but p95 ~2 s, so the single API process is full |
+| Paid orders end to end (add → checkout → payment), 50 at once | **~105 orders/s (~6,400/min)**, p50 0.45 s, even with 3,000 orders open at one counter |
+| Cart add/remove through the stock semaphore | ~930 req/s, 0 errors, stock exact |
+| Live updates | 1,900 phones connected in 1.5 s; a stock change reached all of them within 125 ms |
+| Lunch-rush contention | 300 diners vs 10 samosas: exactly 10 holds, never oversold |
+
+The limit is the one API process (one CPU core); Postgres and Redis sit at 10–20%. API processes share nothing, so capacity grows roughly linearly with more of them behind a load balancer. Reproduce with `pnpm load:lunch 1000 40` and `pnpm load:rush`.
 
 ## Path to scale
 

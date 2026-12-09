@@ -31,6 +31,14 @@ export class EventBus {
     await this.redis.xadd(EVENT_STREAM, 'MAXLEN', '~', '20000', '*', 'e', JSON.stringify(event));
   }
 
+  /** Publish many in one round trip. */
+  async publishMany(events: RealtimeEvent[]): Promise<void> {
+    if (!events.length) return;
+    const pipe = this.redis.pipeline();
+    for (const e of events) pipe.xadd(EVENT_STREAM, 'MAXLEN', '~', '20000', '*', 'e', JSON.stringify(e));
+    await pipe.exec();
+  }
+
   /** Stage an event inside a Postgres transaction; the outbox relay publishes it after commit. */
   async stage(q: Queryable, event: RealtimeEvent): Promise<void> {
     await q.query('insert into outbox (topic, payload) values ($1, $2)', [event.type, JSON.stringify(event)]);

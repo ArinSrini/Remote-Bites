@@ -21,7 +21,21 @@ interface ActiveRow {
   pickup_slot: Date | null;
   from_node_id: string | null;
   user_id: string;
+  eta: Eta | null;
   [key: string]: unknown;
+}
+
+/** Ready-time changes smaller than this aren't worth a push to the diner's phone. */
+const ETA_NOISE_MS = 30_000;
+/** How long menus may share one picture of a kitchen's queue. Order changes refresh it at once. */
+const KITCHEN_TTL_MS = 2_000;
+
+interface KitchenState {
+  outlet: { id: string; venue_id: string; node_id: string; stations: Record<string, number> };
+  rows: ActiveRow[];
+  orders: KitchenOrder[];
+  factor: number;
+  quotes: Map<string, { readyAtMs: number; readyLateMs: number; queueAhead: number }>;
 }
 
 /** Glue between the pure ETA engine and live data. */
@@ -83,7 +97,7 @@ export class EtaService {
 
   private async activeOrders(outletId: string): Promise<{ rows: ActiveRow[]; tasks: Map<string, KitchenTask[]> }> {
     const rows = await this.db.query<ActiveRow>(
-      `select id, status, placed_at, prep_started_at, pickup_slot, from_node_id, user_id
+      `select id, status, placed_at, prep_started_at, pickup_slot, from_node_id, user_id, eta
          from orders where outlet_id = $1 and status in ('PLACED','ACCEPTED','PREPARING')`,
       [outletId],
     );
@@ -123,41 +137,115 @@ export class EtaService {
     };
   }
 
-  /** Re-estimate every live order at an outlet and push the new times to diners. */
-  async recomputeOutlet(outletId: string): Promise<void> {
+  private readonly recomputing = new Map<string, { again: boolean; done: Promise<void> }>();
+
+  /**
+   * One shared, short-lived picture of each kitchen's queue. During a rush
+   * hundreds of menus quote the same counter every second; they share one
+   * database read and one simulation instead of each replaying the queue.
+   * Any order change at the counter replaces it immediately (see recomputeOnce).
+   */
+  private readonly kitchens = new Map<string, Promise<KitchenState | null>>();
+
+  private kitchen(outletId: string): Promise<KitchenState | null> {
+    const cached = this.kitchens.get(outletId);
+    if (cached) return cached;
+    const load = this.loadKitchen(outletId);
+    this.kitchens.set(outletId, load);
+    // Expire after a short window; a failed load is forgotten at once.
+    load.then(
+      () => setTimeout(() => this.kitchens.get(outletId) === load && this.kitchens.delete(outletId), KITCHEN_TTL_MS).unref?.(),
+      () => this.kitchens.delete(outletId),
+    );
+    return load;
+  }
+
+  private async loadKitchen(outletId: string): Promise<KitchenState | null> {
     const outlet = await this.outletInfo(outletId);
-    if (!outlet) return;
+    if (!outlet) return null;
     const { rows, tasks } = await this.activeOrders(outletId);
-    if (rows.length === 0) return;
+    return { outlet, rows, orders: this.toKitchen(rows, tasks), factor: await this.factor(outletId), quotes: new Map() };
+  }
+
+  /**
+   * Re-estimate every live order at an outlet and push the times that moved.
+   * Coalesced per outlet: during a rush, payments that land while a recompute
+   * is running trigger one more pass, not one each.
+   */
+  recomputeOutlet(outletId: string): Promise<void> {
+    const running = this.recomputing.get(outletId);
+    if (running) {
+      running.again = true;
+      return running.done;
+    }
+    const state = { again: false, done: Promise.resolve() };
+    state.done = (async () => {
+      try {
+        do {
+          state.again = false;
+          await this.recomputeOnce(outletId);
+        } while (state.again);
+      } finally {
+        this.recomputing.delete(outletId);
+      }
+    })();
+    this.recomputing.set(outletId, state);
+    return state.done;
+  }
+
+  private async recomputeOnce(outletId: string): Promise<void> {
+    // The queue just changed: load it fresh and hand the new picture to every quote.
+    const fresh = this.loadKitchen(outletId);
+    this.kitchens.set(outletId, fresh);
+    fresh.then(
+      () => setTimeout(() => this.kitchens.get(outletId) === fresh && this.kitchens.delete(outletId), KITCHEN_TTL_MS).unref?.(),
+      () => this.kitchens.delete(outletId),
+    );
+    const k = await fresh;
+    if (!k || k.rows.length === 0) return;
+    const { outlet, rows } = k;
     const now = Date.now();
-    const est = simulateKitchen(this.toKitchen(rows, tasks), outlet.stations, now, await this.factor(outletId));
+    const est = simulateKitchen(k.orders, outlet.stations, now, k.factor);
+    const walks = new Map<string | null, number>();
+    const changed: { id: string; eta: Eta }[] = [];
     for (const row of rows) {
       const e = est.get(row.id);
       if (!e) continue;
-      const walk = await this.walk(outlet.venue_id, row.from_node_id, outlet.node_id);
-      const eta = this.toEta(e.readyAtMs, e.readyLateMs, walk, e.queueAhead);
-      await this.db.query('update orders set eta = $2 where id = $1', [row.id, JSON.stringify(eta)]);
-      await this.events.publish({ type: 'order.eta', orderId: row.id, eta });
+      if (!walks.has(row.from_node_id)) walks.set(row.from_node_id, await this.walk(outlet.venue_id, row.from_node_id, outlet.node_id));
+      const eta = this.toEta(e.readyAtMs, e.readyLateMs, walks.get(row.from_node_id)!, e.queueAhead);
+      // Only tell diners about moves they'd notice; most orders keep their time when a new one queues behind them.
+      const prev = row.eta;
+      const moved =
+        !prev ||
+        Math.abs(new Date(prev.readyAt).getTime() - e.readyAtMs) >= ETA_NOISE_MS ||
+        prev.queueAhead !== eta.queueAhead ||
+        prev.walkSeconds !== eta.walkSeconds;
+      if (moved) changed.push({ id: row.id, eta });
     }
+    if (!changed.length) return;
+    await this.db.query(
+      `update orders o set eta = v.eta from unnest($1::uuid[], $2::jsonb[]) as v(id, eta) where o.id = v.id`,
+      [changed.map((c) => c.id), changed.map((c) => JSON.stringify(c.eta))],
+    );
+    await this.events.publishMany(changed.map((c) => ({ type: 'order.eta' as const, orderId: c.id, eta: c.eta })));
   }
+
 
   /** What would an order like this get if placed now? Used by the cart and home screens. */
   async quote(outletId: string, newTasks: KitchenTask[], fromNode: string | null, pickupSlotMs: number | null = null): Promise<Eta> {
-    const outlet = await this.outletInfo(outletId);
-    if (!outlet) throw new Error('unknown outlet');
-    const { rows, tasks } = await this.activeOrders(outletId);
-    const now = Date.now();
-    const probe: KitchenOrder = {
-      id: '__quote__',
-      status: 'PLACED',
-      placedAtMs: now,
-      prepStartedAtMs: null,
-      pickupSlotMs,
-      tasks: newTasks,
-    };
-    const est = simulateKitchen([...this.toKitchen(rows, tasks), probe], outlet.stations, now, await this.factor(outletId));
-    const e = est.get('__quote__')!;
-    const walk = await this.walk(outlet.venue_id, fromNode, outlet.node_id);
+    const k = await this.kitchen(outletId);
+    if (!k) throw new Error('unknown outlet');
+    // Menus quote the same "typical order" for everyone; simulate it once per snapshot.
+    const key = `${pickupSlotMs ?? ''}|${newTasks.map((t) => `${t.station}:${t.seconds}`).join(',')}`;
+    let e = k.quotes.get(key);
+    if (!e) {
+      const now = Date.now();
+      const probe: KitchenOrder = { id: '__quote__', status: 'PLACED', placedAtMs: now, prepStartedAtMs: null, pickupSlotMs, tasks: newTasks };
+      e = simulateKitchen([...k.orders, probe], k.outlet.stations, now, k.factor).get('__quote__')!;
+      if (k.quotes.size < 200) k.quotes.set(key, e);
+    }
+    const walk = await this.walk(k.outlet.venue_id, fromNode, k.outlet.node_id);
     return this.toEta(e.readyAtMs, e.readyLateMs, walk, e.queueAhead);
   }
+
 }

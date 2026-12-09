@@ -20,7 +20,8 @@
     "dev:merchant": "pnpm --filter @remote-bites/merchant start",
     "postinstall": "pnpm --filter @remote-bites/contracts build",
     "test:api": "pnpm --filter @remote-bites/api test",
-    "load:rush": "node tools/load/samosa-rush.mjs"
+    "load:rush": "node tools/load/samosa-rush.mjs",
+    "load:lunch": "node tools/load/lunch-hour.mjs"
   },
   "devDependencies": {
     "turbo": "^2.11.14",
