@@ -21,12 +21,40 @@ import { PaymentsService } from './modules/payments/payments.service.js';
 import { PrintsController } from './modules/prints/prints.controller.js';
 import { RealtimeGateway } from './modules/realtime/realtime.gateway.js';
 import { WorkersService } from './modules/workers/workers.service.js';
+import { AdminController } from './modules/admin/admin.controller.js';
+import { AdminService } from './modules/admin/admin.service.js';
+import { CutoutService } from './modules/media/cutout.js';
+import { MediaController } from './modules/media/media.controller.js';
+import { MediaService } from './modules/media/media.service.js';
+import { createStorage, MEDIA_STORAGE } from './modules/media/storage.js';
+import { AuditService } from './modules/studio/audit.service.js';
+import { MenuService } from './modules/studio/menu.service.js';
+import { OutletService } from './modules/studio/outlet.service.js';
+import { OutletScope } from './modules/studio/scope.js';
+import { StudioController } from './modules/studio/studio.controller.js';
+import { CONFIG } from './config.js';
 
 /** Domain services shared by every process role. */
-@Module({
-  providers: [TokenService, InventoryService, EtaService, PaymentsService, OrdersService, CatalogService, CartService, AuthService],
-  exports: [TokenService, InventoryService, EtaService, PaymentsService, OrdersService, CatalogService, CartService, AuthService],
-})
+const CORE: Provider[] = [
+  TokenService,
+  InventoryService,
+  EtaService,
+  PaymentsService,
+  OrdersService,
+  CatalogService,
+  CartService,
+  AuthService,
+  { provide: MEDIA_STORAGE, inject: [CONFIG], useFactory: (c: Config) => createStorage(c) },
+  CutoutService,
+  MediaService,
+  AuditService,
+  OutletScope,
+  MenuService,
+  OutletService,
+  AdminService,
+];
+
+@Module({ providers: CORE, exports: CORE })
 export class CoreModule {}
 
 /**
@@ -52,7 +80,7 @@ export class AppModule {
       module: AppModule,
       imports: [InfraModule, CoreModule],
       controllers: api
-        ? [HealthController, AuthController, CatalogController, CartController, OrdersController, PaymentsController, MerchantController, PrintsController]
+        ? [HealthController, AuthController, CatalogController, CartController, OrdersController, PaymentsController, MerchantController, PrintsController, MediaController, StudioController, AdminController]
         : realtime
           ? [HealthController]
           : [],

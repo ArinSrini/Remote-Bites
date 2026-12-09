@@ -13,7 +13,8 @@ export type RealtimeEvent =
   | { type: 'order.updated'; order: Order }
   | { type: 'order.eta'; orderId: string; eta: Eta }
   | { type: 'waitlist.freed'; userId: string; itemId: string; itemName: string; outletId: string }
-  | { type: 'payment.refunded'; userId: string; orderId: string; reason: string };
+  | { type: 'payment.refunded'; userId: string; orderId: string; reason: string }
+  | { type: 'menu.published'; outletId: string; version: number };
 
 export const SOCKET_EVENT = 'rb' as const;
 

@@ -150,3 +150,42 @@ export function updateFactor(previous: number, expectedMs: number, actualMs: num
   const next = (1 - alpha) * previous + alpha * observed;
   return Math.min(2.5, Math.max(0.5, next));
 }
+
+// ── Where should a new counter go? ──────────────────────────────────────────
+
+export interface SpotSuggestion {
+  nodeId: string;
+  /** Average walk to the nearest food from classrooms and hostels if a counter opened here. */
+  avgWalkSeconds: number;
+  /** How many seconds that saves on average versus today. */
+  savesSeconds: number;
+}
+
+/**
+ * Rank places for a new food counter by how much they shorten the average
+ * walk to food from where people are (blocks and hostels, hostels weighted
+ * more because that's where late-night demand comes from).
+ */
+export function suggestSpots(
+  g: Graph,
+  demand: { id: string; weight: number }[],
+  existingFood: string[],
+  candidates: string[],
+): { currentAvgSeconds: number | null; suggestions: SpotSuggestion[] } {
+  const totalWeight = demand.reduce((s, d) => s + d.weight, 0);
+  if (!totalWeight) return { currentAvgSeconds: null, suggestions: [] };
+  const UNREACHABLE = 30 * 60;
+  const nearest = (d: string, food: string[]) =>
+    food.reduce((best, f) => Math.min(best, walkSeconds(g, d, f) ?? UNREACHABLE), food.length ? Infinity : UNREACHABLE);
+  const current = demand.map((d) => nearest(d.id, existingFood));
+  const avg = (vals: number[]) => vals.reduce((s, v, i) => s + v * demand[i]!.weight, 0) / totalWeight;
+  const currentAvg = avg(current);
+  const suggestions = candidates
+    .map((c) => {
+      const withC = demand.map((d, i) => Math.min(current[i]!, walkSeconds(g, d.id, c) ?? UNREACHABLE));
+      const a = avg(withC);
+      return { nodeId: c, avgWalkSeconds: Math.round(a), savesSeconds: Math.round(currentAvg - a) };
+    })
+    .sort((a, b) => b.savesSeconds - a.savesSeconds || a.avgWalkSeconds - b.avgWalkSeconds);
+  return { currentAvgSeconds: Math.round(currentAvg), suggestions };
+}

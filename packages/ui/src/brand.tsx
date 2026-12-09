@@ -1,10 +1,29 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { Image, type ImageStyle } from 'expo-image';
 import type { ReactElement } from 'react';
-import type { StyleProp } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
-import type { Brand } from '@remote-bites/contracts';
-import { useTheme } from './theme';
+import { Text, View, type StyleProp } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import type { Brand, FoodType } from '@remote-bites/contracts';
+import { fonts, useTheme } from './theme';
+
+// ── Remote media ────────────────────────────────────────────────────────────
+
+let mediaBase = '';
+/** Apps call this once with the API origin so relative /media/... paths load. */
+export function setMediaBase(base: string) {
+  mediaBase = base.replace(/\/$/, '');
+}
+export const mediaSrc = (url: string) => (/^(https?:|data:|blob:|file:)/.test(url) ? url : `${mediaBase}${url}`);
+
+// ── Brands ──────────────────────────────────────────────────────────────────
+
+const brandRegistry = new Map<string, { name: string; wordmarkUrl: string | null }>();
+/** Brands an admin added after the app shipped: names and uploaded wordmarks. */
+export function registerBrands(list: { slug: string; name: string; wordmarkUrl: string | null }[]) {
+  for (const b of list) brandRegistry.set(b.slug, { name: b.name, wordmarkUrl: b.wordmarkUrl });
+}
+export const brandName = (slug: string) =>
+  brandRegistry.get(slug)?.name ?? ({ mega: 'Mega Bites', small: 'Small Bites', insta: 'Insta Bites', mart: 'V-Mart', prints: 'Remote Prints' } as Record<string, string>)[slug] ?? slug;
 
 /** Proprietary wordmarks, in a light and a dark ink. Aspect ratios are fixed by the artwork. */
 const WORDMARKS = {
@@ -15,10 +34,24 @@ const WORDMARKS = {
 } as const;
 
 export function Wordmark({ brand, height = 22 }: { brand: Brand; height?: number }) {
-  const { scheme } = useTheme();
+  const { scheme, c } = useTheme();
   if (brand === 'mart') return null;
-  const w = WORDMARKS[brand];
-  return <Image source={w[scheme]} style={{ height, width: height * w.ratio }} contentFit="contain" accessibilityLabel={`${brand} bites`} />;
+  const w = WORDMARKS[brand as keyof typeof WORDMARKS];
+  if (w) return <Image source={w[scheme]} style={{ height, width: height * w.ratio }} contentFit="contain" accessibilityLabel={brandName(brand)} />;
+  const custom = brandRegistry.get(brand);
+  if (custom?.wordmarkUrl) {
+    return <Image source={{ uri: mediaSrc(custom.wordmarkUrl) }} style={{ height, width: height * 7 }} contentFit="contain" contentPosition="left" accessibilityLabel={custom.name} />;
+  }
+  // A brand without artwork yet: set its name in the wordmark face so it still feels designed.
+  return (
+    <Text
+      numberOfLines={1}
+      accessibilityLabel={brandName(brand)}
+      style={{ fontFamily: fonts.wideBlack, fontSize: height * 0.82, lineHeight: height, color: c.display, letterSpacing: -0.4, textTransform: 'lowercase' }}
+    >
+      {brandName(brand)}
+    </Text>
+  );
 }
 
 const LOGO = {
@@ -62,7 +95,34 @@ export function hasFoodImage(key: string): boolean {
   return key in FOOD;
 }
 
-export function FoodImage({ imageKey, size, style }: { imageKey: string; size: number; style?: StyleProp<ImageStyle> }) {
+/**
+ * A dish picture. Uploaded photos win over bundled artwork. Cut-outs float like
+ * the bundled food; photos the model couldn't cut out sit on a rounded card.
+ */
+export function FoodImage({
+  imageKey,
+  imageUrl,
+  cutout = true,
+  size,
+  style,
+}: {
+  imageKey: string;
+  imageUrl?: string | null;
+  cutout?: boolean;
+  size: number;
+  style?: StyleProp<ImageStyle>;
+}) {
+  if (imageUrl) {
+    return (
+      <Image
+        source={{ uri: mediaSrc(imageUrl) }}
+        style={[{ width: size, height: size }, !cutout && { borderRadius: size * 0.2 }, style]}
+        contentFit={cutout ? 'contain' : 'cover'}
+        transition={180}
+        cachePolicy="memory-disk"
+      />
+    );
+  }
   if (imageKey.startsWith('mart:')) return <MartGlyph kind={imageKey.slice(5)} size={size} />;
   if (imageKey === 'print') return <MartGlyph kind="print" size={size} />;
   const src = FOOD[imageKey];
@@ -124,5 +184,26 @@ export function MartGlyph({ kind, size }: { kind: string; size: number }) {
     <Svg width={size} height={size} viewBox="0 0 64 64">
       {glyphs[kind] ?? glyphs.notebook}
     </Svg>
+  );
+}
+
+const FOOD_TYPE = {
+  veg: { color: '#2E9E5B', label: 'Vegetarian' },
+  egg: { color: '#D99A1E', label: 'Contains egg' },
+  non_veg: { color: '#A8432B', label: 'Non-vegetarian' },
+} as const;
+
+/** The square food-type mark Indian menus use: dot for veg, triangle for non-veg, egg for egg. */
+export function FoodTypeMark({ type, size = 14 }: { type: FoodType; size?: number }) {
+  const t = FOOD_TYPE[type];
+  return (
+    <View accessibilityLabel={t.label} style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox="0 0 14 14">
+        <Rect x={0.75} y={0.75} width={12.5} height={12.5} rx={2.5} fill="none" stroke={t.color} strokeWidth={1.5} />
+        {type === 'veg' && <Circle cx={7} cy={7} r={3.2} fill={t.color} />}
+        {type === 'non_veg' && <Path d="M7 3.4l3.6 6.4H3.4z" fill={t.color} />}
+        {type === 'egg' && <Path d="M7 3.2c1.9 0 3.2 2.5 3.2 4.3 0 1.9-1.4 3.2-3.2 3.2S3.8 9.4 3.8 7.5C3.8 5.7 5.1 3.2 7 3.2z" fill={t.color} />}
+      </Svg>
+    </View>
   );
 }

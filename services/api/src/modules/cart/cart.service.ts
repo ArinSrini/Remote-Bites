@@ -2,7 +2,8 @@ import { ConflictException, Inject, Injectable, NotFoundException } from '@nestj
 import type { AddToCartBody, Cart, CartLine, RemoveFromCartBody } from '@remote-bites/contracts';
 import type { AuthUser } from '../../common/http.js';
 import { DB, type Db } from '../../infra/db.js';
-import { toOutlet, type ItemRow, type OutletRow } from '../catalog/catalog.service.js';
+import { ITEM_SELECT, OUTLET_SELECT, toItem, toOutlet, type ItemRow, type OutletRow } from '../catalog/catalog.service.js';
+import { mediaUrl } from '../media/media.service.js';
 import { EtaService } from '../eta/eta.service.js';
 import { InventoryService, type HoldRecord } from '../inventory/inventory.service.js';
 
@@ -35,9 +36,7 @@ export class CartService {
   async view(userId: string, holds?: HoldRecord[]): Promise<Cart> {
     const list = holds ?? (await this.inventory.holdsFor(userId));
     if (list.length === 0) return { outletId: null, lines: [], subtotalPaise: 0, expiresAt: null };
-    const items = await this.db.query<ItemRow>('select * from menu_items where id = any($1::uuid[])', [
-      [...new Set(list.map((h) => h.itemId))],
-    ]);
+    const items = await this.db.query<ItemRow>(`${ITEM_SELECT} where m.id = any($1::uuid[])`, [[...new Set(list.map((h) => h.itemId))]]);
     const byId = new Map(items.map((i) => [i.id, i]));
     const lines: CartLine[] = list.flatMap((h) => {
       const item = byId.get(h.itemId);
@@ -58,6 +57,7 @@ export class CartService {
           optionIds: h.optionIds,
           optionsLabel,
           imageKey: item.image_key,
+          imageUrl: mediaUrl(item.media_key),
           expiresAt: h.stockless ? null : new Date(h.expAt).toISOString(),
         },
       ];
@@ -72,14 +72,20 @@ export class CartService {
   }
 
   async add(user: AuthUser, body: AddToCartBody) {
-    const item = await this.db.one<ItemRow>('select * from menu_items where id = $1', [body.itemId]);
+    const item = await this.db.one<ItemRow>(`${ITEM_SELECT} where m.id = $1 and m.archived_at is null`, [body.itemId]);
     if (!item) throw new NotFoundException({ error: 'unknown_item', message: 'That item is no longer on the menu.' });
-    const outlet = await this.db.one<OutletRow>('select * from outlets where id = $1', [item.outlet_id]);
-    if (!outlet || !toOutlet(outlet).isOpen) {
-      throw new ConflictException({ error: 'outlet_closed', message: `${outlet?.name ?? 'This counter'} isn't taking orders right now.` });
+    const outlet = await this.db.one<OutletRow>(`${OUTLET_SELECT} where o.id = $1`, [item.outlet_id]);
+    const status = outlet ? toOutlet(outlet) : null;
+    if (!status?.isOpen) {
+      const why = status?.statusNote ? ` (${status.statusNote})` : '';
+      throw new ConflictException({ error: 'outlet_closed', message: `${outlet?.name ?? 'This counter'} isn't taking orders right now${why}.` });
     }
     if (!item.is_available) {
       throw new ConflictException({ error: 'unavailable', message: `${item.name} is off the menu for now.` });
+    }
+    const dto = toItem(item);
+    if (!dto.availableNow) {
+      throw new ConflictException({ error: 'not_now', message: `${item.name}: ${dto.windowNote ?? 'not served right now'}.` });
     }
 
     const current = await this.inventory.holdsFor(user.id);
@@ -152,9 +158,7 @@ export class CartService {
   async quote(user: AuthUser, fromNode: string | null, pickupSlot: string | null) {
     const holds = await this.inventory.holdsFor(user.id);
     if (holds.length === 0) return { eta: null };
-    const items = await this.db.query<ItemRow>('select * from menu_items where id = any($1::uuid[])', [
-      holds.map((h) => h.itemId),
-    ]);
+    const items = await this.db.query<ItemRow>('select * from menu_items where id = any($1::uuid[])', [holds.map((h) => h.itemId)]);
     const byId = new Map(items.map((i) => [i.id, i]));
     const tasks = holds.flatMap((h) => {
       const it = byId.get(h.itemId);

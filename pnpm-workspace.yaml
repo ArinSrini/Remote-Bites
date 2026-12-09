@@ -9,6 +9,8 @@ nodeLinker: hoisted
 onlyBuiltDependencies:
   - "@swc/core"
   - esbuild
+  - onnxruntime-node
+  - sharp
 
 # One copy of each native module across the monorepo, at the versions Expo SDK 58 expects.
 overrides:

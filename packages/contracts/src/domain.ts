@@ -18,7 +18,35 @@ export const DINER_ROLES: readonly Role[] = ['student', 'faculty', 'staff', 'alu
  *  - prints: Remote Prints print shop
  */
 export const BRANDS = ['mega', 'small', 'insta', 'mart', 'prints'] as const;
-export type Brand = (typeof BRANDS)[number];
+/** Built-in brand slugs ship with wordmarks; admins can add more, so a brand is any slug. */
+export type BuiltinBrand = (typeof BRANDS)[number];
+export type Brand = BuiltinBrand | (string & {});
+
+export interface BrandInfo {
+  slug: string;
+  name: string;
+  description: string;
+  builtin: boolean;
+  /** Uploaded wordmark for admin-created brands; built-ins use the bundled artwork. */
+  wordmarkUrl: string | null;
+}
+
+export type FoodType = 'veg' | 'egg' | 'non_veg';
+
+export interface MenuCategory {
+  id: string;
+  outletId: string;
+  name: string;
+  description: string;
+  sort: number;
+}
+
+/** Opening hours, venue-local "HH:MM". weekday 0 = Sunday. */
+export interface OutletHours {
+  weekday: number;
+  opens: string;
+  closes: string;
+}
 
 /**
  * How an item's availability is counted.
@@ -61,6 +89,11 @@ export interface Outlet {
   slotCapacity: number;
   isOpen: boolean;
   imageKey: string;
+  description: string;
+  /** Short status line: "Opens 7:30", "Closes 22:30", "Closed today · Pongal". */
+  statusNote: string | null;
+  /** Uploaded cover photo, if any. */
+  imageUrl: string | null;
 }
 
 export interface OptionChoice {
@@ -89,8 +122,22 @@ export interface MenuItem {
   prepSeconds: number;
   station: string;
   veg: boolean;
+  foodType: FoodType;
   options: OptionGroup[];
   isAvailable: boolean;
+  categoryId: string | null;
+  /** Uploaded photo (relative to the API, or absolute on a CDN). Takes precedence over imageKey. */
+  imageUrl: string | null;
+  /** True when imageUrl has a transparent background and can float. */
+  imageCutout: boolean;
+  tags: string[];
+  /** Time-limited items, venue-local "HH:MM". */
+  availableFrom: string | null;
+  availableUntil: string | null;
+  /** Inside its serving window right now (always true for all-day items). */
+  availableNow: boolean;
+  /** "Until 11:00", "From 17:00", "Served 7:00–11:00". */
+  windowNote: string | null;
 }
 
 /** Live view of one item's semaphore. free = total - sold - held. */
@@ -127,6 +174,7 @@ export interface CartLine {
   optionIds: string[];
   optionsLabel: string;
   imageKey: string;
+  imageUrl: string | null;
   expiresAt: string | null;
 }
 

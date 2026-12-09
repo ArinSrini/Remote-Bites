@@ -4,3 +4,6 @@ export * from './pass.js';
 export * from './schemas.js';
 export * from './realtime.js';
 export * from './format.js';
+export * from './catalog.js';
+export * from './hours.js';
+export * from './diff.js';

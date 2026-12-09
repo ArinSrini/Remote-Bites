@@ -38,6 +38,23 @@ const Env = z.object({
   MOCK_WEBHOOK_SECRET: z.string().default('mock-webhook-secret'),
 
   UPLOAD_DIR: z.string().default('.uploads'),
+
+  /** Where dish photos live. `local` serves them from UPLOAD_DIR at /media. */
+  MEDIA_DRIVER: z.enum(['local', 's3']).default('local'),
+  /** Public base for media URLs, e.g. a CDN in front of the bucket. Empty = relative /media paths. */
+  MEDIA_PUBLIC_URL: z.string().default(''),
+  S3_ENDPOINT: z.string().default(''),
+  S3_REGION: z.string().default('ap-south-1'),
+  S3_BUCKET: z.string().default('remote-bites-media'),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  S3_FORCE_PATH_STYLE: z.stringbool().default(true),
+
+  /** Background removal for dish photos. `off` keeps photos as uploaded. */
+  CUTOUT_MODEL: z.enum(['isnet', 'silueta', 'off']).default('isnet'),
+  /** Models are fetched once into this cache on first use, never committed. */
+  MODEL_DIR: z.string().default('.cache/models'),
+  MODEL_BASE_URL: z.string().default('https://github.com/danielgatis/rembg/releases/download/v0.0.0'),
 });
 
 export type Config = z.infer<typeof Env>;

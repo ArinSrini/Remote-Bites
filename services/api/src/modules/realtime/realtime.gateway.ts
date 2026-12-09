@@ -87,6 +87,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnModuleInit, OnMod
     switch (e.type) {
       case 'stock.changed':
       case 'slot.changed':
+      case 'menu.published':
         return void emit([room.outlet(e.outletId)]);
       case 'order.updated':
         return void emit([room.order(e.order.id), room.outlet(e.order.outletId), room.user(e.order.userId)]);

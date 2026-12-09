@@ -7,6 +7,13 @@ import { CatalogService } from './catalog.service.js';
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
+  /** Brand families, so apps can show names and wordmarks for brands added after they shipped. */
+  @Public()
+  @Get('brands')
+  brands() {
+    return this.catalog.brands();
+  }
+
   @Public()
   @Get('venues/:slug')
   venue(@Param('slug') slug: string) {

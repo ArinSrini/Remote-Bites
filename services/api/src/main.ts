@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { localMediaRoot } from './modules/media/storage.js';
 import { AppModule } from './app.module.js';
 import { loadConfig } from './config.js';
 
@@ -16,8 +18,12 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
-  const app = await NestFactory.create(module, { rawBody: true, logger: ['log', 'warn', 'error'] });
+  const app = await NestFactory.create<NestExpressApplication>(module, { rawBody: true, logger: ['log', 'warn', 'error'] });
   app.enableCors({ origin: true, credentials: true });
+  if (config.MEDIA_DRIVER === 'local') {
+    // Keys are never reused, so photos can be cached forever.
+    app.useStaticAssets(localMediaRoot(config), { prefix: '/media/', immutable: true, maxAge: '365d', index: false });
+  }
   app.enableShutdownHooks();
   const port = config.RB_ROLE === 'realtime' ? config.REALTIME_PORT : config.PORT;
   await app.listen(port, '0.0.0.0');

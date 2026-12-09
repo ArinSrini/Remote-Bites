@@ -25,7 +25,8 @@ import type { AuthUser } from '../../common/http.js';
 import { CONFIG, type Config } from '../../config.js';
 import { DB, type Db, type Queryable } from '../../infra/db.js';
 import { EVENTS, type EventBus } from '../../infra/events.js';
-import { toOutlet, type ItemRow, type OutletRow } from '../catalog/catalog.service.js';
+import { ITEM_SELECT, OUTLET_SELECT, toOutlet, type ItemRow, type OutletRow } from '../catalog/catalog.service.js';
+import { mediaUrl } from '../media/media.service.js';
 import { EtaService } from '../eta/eta.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { PaymentsService, type PaymentIntent } from '../payments/payments.service.js';
@@ -61,6 +62,7 @@ export interface NewLine {
   optionsLabel: string;
   optionIds: string[];
   imageKey: string;
+  imageMediaKey?: string | null;
   stockMode: 'batch' | 'made_to_order';
   prepSeconds: number;
   station: string;
@@ -85,8 +87,16 @@ export class OrdersService {
 
   async toDto(row: OrderRow, withSecrets: boolean, q: Queryable = this.db): Promise<Order> {
     // Sequential on purpose: q may be a transaction client, which runs one query at a time.
-    const lines = await q.query<{ item_id: string; name: string; qty: number; unit_price_paise: number; options_label: string; image_key: string }>(
-      'select item_id, name, qty, unit_price_paise, options_label, image_key from order_lines where order_id = $1 order by name',
+    const lines = await q.query<{
+      item_id: string;
+      name: string;
+      qty: number;
+      unit_price_paise: number;
+      options_label: string;
+      image_key: string;
+      image_media_key: string | null;
+    }>(
+      'select item_id, name, qty, unit_price_paise, options_label, image_key, image_media_key from order_lines where order_id = $1 order by name',
       [row.id],
     );
     const events = await q.query<{ status: OrderStatus; at: Date; actor: Actor; note: string | null }>(
@@ -116,6 +126,7 @@ export class OrdersService {
         unitPricePaise: l.unit_price_paise,
         optionsLabel: l.options_label,
         imageKey: l.image_key,
+        imageUrl: mediaUrl(l.image_media_key),
       })),
       totalPaise: row.total_paise,
       pickupSlot: row.pickup_slot?.toISOString() ?? null,
@@ -168,11 +179,11 @@ export class OrdersService {
     if (holds.length === 0) throw new ConflictException({ error: 'cart_empty', message: 'Your cart is empty, or your holds expired.' });
 
     const outletId = holds[0]!.outletId;
-    const outlet = await this.db.one<OutletRow>('select * from outlets where id = $1', [outletId]);
+    const outlet = await this.db.one<OutletRow>(`${OUTLET_SELECT} where o.id = $1`, [outletId]);
     if (!outlet || !toOutlet(outlet).isOpen) {
       throw new ConflictException({ error: 'outlet_closed', message: `${outlet?.name ?? 'This counter'} just stopped taking orders.` });
     }
-    const items = await this.db.query<ItemRow>('select * from menu_items where id = any($1::uuid[])', [holds.map((h) => h.itemId)]);
+    const items = await this.db.query<ItemRow>(`${ITEM_SELECT} where m.id = any($1::uuid[])`, [holds.map((h) => h.itemId)]);
     const byId = new Map(items.map((i) => [i.id, i]));
 
     const lines: NewLine[] = holds.map((h) => {
@@ -190,6 +201,7 @@ export class OrdersService {
         optionsLabel,
         optionIds: h.optionIds,
         imageKey: it.image_key,
+        imageMediaKey: it.media_key ?? null,
         stockMode: it.stock_mode,
         prepSeconds: it.prep_seconds,
         station: it.station,
@@ -242,9 +254,9 @@ export class OrdersService {
         );
         for (const l of lines) {
           await q.query(
-            `insert into order_lines (order_id, item_id, name, qty, unit_price_paise, options_label, option_ids, image_key, stock_mode, prep_seconds, station)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-            [order!.id, l.itemId, l.name, l.qty, l.unitPricePaise, l.optionsLabel, JSON.stringify(l.optionIds), l.imageKey, l.stockMode, l.prepSeconds, l.station],
+            `insert into order_lines (order_id, item_id, name, qty, unit_price_paise, options_label, option_ids, image_key, stock_mode, prep_seconds, station, image_media_key)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+            [order!.id, l.itemId, l.name, l.qty, l.unitPricePaise, l.optionsLabel, JSON.stringify(l.optionIds), l.imageKey, l.stockMode, l.prepSeconds, l.station, l.imageMediaKey ?? null],
           );
         }
         await q.query(`insert into order_events (order_id, status, actor) values ($1, 'PENDING_PAYMENT', 'diner')`, [order!.id]);

@@ -26,6 +26,7 @@ interface UserRow {
   role: Role;
   home_node_id: string | null;
   outlet_id: string | null;
+  disabled_at?: Date | null;
   [key: string]: unknown;
 }
 
@@ -82,6 +83,9 @@ export class AuthService {
     if (existing) {
       if (existing.venue_id !== venueId) {
         throw new ForbiddenException({ error: 'other_venue', message: 'This email belongs to another campus.' });
+      }
+      if (existing.disabled_at) {
+        throw new ForbiddenException({ error: 'account_disabled', message: 'This account no longer has access. Ask your campus admin.' });
       }
       return existing.role;
     }
@@ -214,7 +218,7 @@ export class AuthService {
     }
     await this.db.query('update sessions set revoked_at = now() where id = $1', [session.id]);
     const user = await this.db.one<UserRow>('select * from users where id = $1', [session.user_id]);
-    if (!user) throw new UnauthorizedException({ error: 'session_expired', message: 'Please sign in again.' });
+    if (!user || user.disabled_at) throw new UnauthorizedException({ error: 'session_expired', message: 'Please sign in again.' });
     return { user: toProfile(user), tokens: await this.issue(user) };
   }
 

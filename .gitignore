@@ -14,3 +14,7 @@ coverage/
 *.log
 .uploads/
 apps/*/dist/
+
+# Downloaded models (background removal), fetched on first use
+.cache/
+dump.rdb

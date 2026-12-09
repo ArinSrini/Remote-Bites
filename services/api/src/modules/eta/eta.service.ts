@@ -35,6 +35,11 @@ export class EtaService {
     @Inject(EVENTS) private readonly events: EventBus,
   ) {}
 
+  /** Forget the cached walking graph after an admin edits the campus map. */
+  invalidateCampus(venueId: string): void {
+    this.campus.delete(venueId);
+  }
+
   async campusFor(venueId: string): Promise<CampusCache> {
     const cached = this.campus.get(venueId);
     if (cached && Date.now() - cached.loadedAt < 60_000) return cached;

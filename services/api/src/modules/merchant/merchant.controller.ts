@@ -28,7 +28,7 @@ export class MerchantController {
   }
 
   private async ownItem(user: AuthUser, itemId: string) {
-    const item = await this.db.one<{ outlet_id: string }>('select outlet_id from menu_items where id = $1', [itemId]);
+    const item = await this.db.one<{ outlet_id: string }>('select outlet_id from menu_items where id = $1 and archived_at is null', [itemId]);
     if (!item || item.outlet_id !== this.outletId(user)) throw new ForbiddenException();
   }
 
@@ -42,7 +42,7 @@ export class MerchantController {
       this.catalog.stockFor(items),
       this.catalog.slots(outlet, 6),
     ]);
-    return { outlet: toOutlet(outlet), orders, items: items.map(toItem), stock, slots, serverTime: new Date().toISOString() };
+    return { outlet: toOutlet(outlet), orders, items: items.map((i) => toItem(i)), stock, slots, serverTime: new Date().toISOString() };
   }
 
   @Post('orders/:id/advance')

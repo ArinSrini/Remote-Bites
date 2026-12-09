@@ -114,6 +114,7 @@ export interface OrderLine {
   unitPricePaise: number;
   optionsLabel: string;
   imageKey: string;
+  imageUrl: string | null;
 }
 
 export interface OrderEvent {

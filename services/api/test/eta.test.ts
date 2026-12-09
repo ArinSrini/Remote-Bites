@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGraph, simulateKitchen, updateFactor, walkSeconds, type KitchenOrder } from '../src/modules/eta/engine.js';
+import { buildGraph, simulateKitchen, suggestSpots, updateFactor, walkSeconds, type KitchenOrder } from '../src/modules/eta/engine.js';
 
 describe('campus walking graph', () => {
   const g = buildGraph([
@@ -85,5 +85,35 @@ describe('kitchen queue simulation', () => {
   it('learns a slow kitchen gradually and within bounds', () => {
     expect(updateFactor(1, 600_000, 900_000)).toBeCloseTo(1.1);
     expect(updateFactor(2.5, 1, 1_000_000)).toBe(2.5);
+  });
+});
+
+describe('best spot for a new counter', () => {
+  // A line of places: hostel — a — b — c — block, 100 s apart, food only at the hostel end.
+  const g = buildGraph([
+    { from: 'hostel', to: 'a', walkSeconds: 100 },
+    { from: 'a', to: 'b', walkSeconds: 100 },
+    { from: 'b', to: 'c', walkSeconds: 100 },
+    { from: 'c', to: 'block', walkSeconds: 100 },
+  ]);
+  const demand = [
+    { id: 'hostel', weight: 1 },
+    { id: 'block', weight: 1 },
+  ];
+
+  it('picks the place that closes the biggest gap', () => {
+    const { currentAvgSeconds, suggestions } = suggestSpots(g, demand, ['hostel'], ['a', 'b', 'c', 'block']);
+    expect(currentAvgSeconds).toBe(200); // (0 + 400) / 2
+    expect(suggestions[0]).toEqual({ nodeId: 'block', avgWalkSeconds: 0, savesSeconds: 200 });
+    expect(suggestions.map((s) => s.nodeId)).toEqual(['block', 'c', 'b', 'a']);
+  });
+
+  it('weights where people are', () => {
+    const heavy = [
+      { id: 'hostel', weight: 5 },
+      { id: 'block', weight: 1 },
+    ];
+    const { suggestions } = suggestSpots(g, heavy, [], ['a', 'c']);
+    expect(suggestions[0]!.nodeId).toBe('a');
   });
 });

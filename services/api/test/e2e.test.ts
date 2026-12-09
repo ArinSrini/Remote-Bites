@@ -66,11 +66,19 @@ describe.skipIf(!up)('the full lunch loop', () => {
   let dinerSock: { s: Socket; events: RealtimeEvent[] };
   let kitchenSock: { s: Socket; events: RealtimeEvent[] };
   let gymkhana: any;
+  let savedHours: unknown[] = [];
   let samosa: any;
 
   beforeAll(async () => {
     diner = await signIn(`e2e.${stamp}@vitstudent.ac.in`);
     kitchen = await signIn('gymkhana@outlets.remotebites.dev');
+    // The canteen keeps real hours; open it all day so the suite runs at any time.
+    savedHours = (await call('/studio/outlet', { token: kitchen.token })).hours;
+    await call('/studio/outlet/hours', {
+      method: 'PUT',
+      token: kitchen.token,
+      body: { hours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens: '00:00', closes: '23:59' })) },
+    });
     dinerSock = await socketFor(diner.token);
     kitchenSock = await socketFor(kitchen.token);
     const home = await call('/home?from=ab1', { token: diner.token });
@@ -82,9 +90,10 @@ describe.skipIf(!up)('the full lunch loop', () => {
     await new Promise((r) => setTimeout(r, 200));
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     dinerSock?.s.close();
     kitchenSock?.s.close();
+    if (kitchen) await call('/studio/outlet/hours', { method: 'PUT', token: kitchen.token, body: { hours: savedHours } });
   });
 
   it('signs people in by email domain and refuses strangers', async () => {
