@@ -27,7 +27,7 @@ function FloatingHero({ imageKey, imageUrl, cutout }: { imageKey: string; imageU
         <SparkMark size={16} />
       </View>
       <Animated.View style={float}>
-        <FoodImage imageKey={imageKey} imageUrl={imageUrl} cutout={cutout} size={imageKey.startsWith('mart:') && !imageUrl ? 140 : 210} />
+        <FoodImage imageKey={imageKey} imageUrl={imageUrl} cutout={cutout} size={210} />
       </Animated.View>
     </View>
   );

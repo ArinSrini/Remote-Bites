@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR, type MenuItem, type StockSnapshot } from '@remote-bites/contracts';
 import { useRoom } from '@remote-bites/client';
-import { Chip, enter, FoodImage, MartGlyph, Screen, StockBadge, T, Tap, useTheme } from '@remote-bites/ui';
+import { Chip, enter, FoodImage, Screen, StockBadge, T, Tap, useTheme } from '@remote-bites/ui';
 import { AddControl } from '@/components/bits';
 import { CartPill } from '@/components/cart-pill';
 import { useCartOps } from '@/lib/cart';
@@ -17,12 +17,8 @@ function Tile({ item, stock, count, busy, closed, onAdd, onMinus }: { item: Menu
   return (
     <Tap onPress={() => router.push(`/item/${item.id}`)} style={{ flex: 1, padding: 12, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: count ? c.accentLine : c.line, gap: 8, opacity: out ? 0.55 : 1 }}>
       <View style={{ height: 92, borderRadius: 16, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-        {/* A photo uploaded in Menu Studio wins; until then, the drawn glyph. */}
-        {item.imageUrl ? (
-          <FoodImage imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} size={item.imageCutout ? 92 : 80} />
-        ) : (
-          <MartGlyph kind={item.imageKey.replace('mart:', '')} size={64} />
-        )}
+        {/* An uploaded photo wins, then the bundled packshot, then a drawn glyph. */}
+        <FoodImage imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} size={item.imageUrl && !item.imageCutout ? 80 : 96} />
       </View>
       <T variant="smallStrong" numberOfLines={2} style={{ minHeight: 36 }}>
         {item.name}

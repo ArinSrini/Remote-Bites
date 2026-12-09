@@ -16,3 +16,8 @@ onlyBuiltDependencies:
 overrides:
   react-native: 0.88.2
   react-native-svg: 15.16.0
+  # Security: transitive copies flagged by Dependabot.
+  # ws < 8.23.0: memory exhaustion via unbounded automatic pong replies.
+  "ws@>=8.0.0 <8.23.0": ^8.23.1
+  # minimatch <= 11.0.7: globstar amplification DoS, and escape() mismatches.
+  "minimatch@>=7.0.0 <11.0.8": ^11.0.12

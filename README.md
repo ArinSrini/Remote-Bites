@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screens/night-orbit.png" alt="Night Orbit theme: welcome, home, live stock, live order, pickup pass" />
+  <img src="docs/screens/hero-night.jpg" alt="Remote Bites in Night Orbit: home, menu with live counts, order tracker, rotating pickup pass, and the collected screen" />
 </p>
 
 ---
@@ -25,13 +25,21 @@ Remote Bites moves the queue into software. You order from your seat at 12:50. T
 
 | | |
 |---|---|
-| **Diner app** · `apps/diner` | iOS, Android and web. College-email sign-in, every counter's live prep, walk and ready times, menus with live stock, a cart that *holds* your food, pickup slots, payment, a live order tracker, lock-screen Live Activity, leave-now reminders, a rotating QR pass, V-Mart and Remote Prints. |
+| **Diner app** · `apps/diner` | iOS, Android and web. College-email sign-in, every counter's live prep, walk and ready times, menus with live stock and a − count + on every dish, a cart that *holds* your food, pickup slots, payment, a live order tracker, lock-screen Live Activity, leave-now reminders, a rotating QR pass, a collected screen that sends you home, favourites, V-Mart and Remote Prints. |
 | **Kitchen app** · `apps/merchant` | For **Staff** (one role per counter, can do everything there): a tablet kitchen display (phone layout too) where tickets flow New → Cooking → Packed → Ready, live stock with one-tap restock, pause during a rush and QR scanning at hand-off. Also a **menu studio** with drafts, review-and-publish, version history and rollback, photo upload with automatic background removal, plus hours, holidays, staff and insights. For the **campus admin**: every restaurant at a glance, adding restaurants with a best-spot suggestion on the map, a campus map editor, brands and sign-in rules. |
 | **API** · `services/api` | NestJS, Postgres and Redis. Runs as three processes from one codebase: `api`, `realtime` and `worker`. |
 | **Design system** · `packages/ui` | **Night Orbit** and its off-white twin **Daylight**, built from the Remote Bites logo: the yellow orbit, the cobalt spark, the retro lettering. |
 | **Contracts** · `packages/contracts` | Types, schemas, the order state machine and pickup-pass crypto, shared by all three. |
 
-<p align="center"><img src="docs/screens/daylight.png" alt="Daylight theme" /></p>
+## A quick tour
+
+<p align="center"><img src="docs/screens/journey-night.jpg" alt="One order from start to finish: pick a counter, build the order, choose a slot and pay, watch it cook, show the pass, enjoy it" /></p>
+
+<p align="center"><img src="docs/screens/themes.jpg" alt="Night Orbit and Daylight side by side" width="49%" /> <img src="docs/screens/hero-day.jpg" alt="The same screens in Daylight" width="49%" /></p>
+
+<p align="center"><img src="docs/screens/kitchen-board.jpg" alt="Kitchen board on a laptop and a phone: tickets move New, Cooking, Packed, Ready, with live stock" /></p>
+
+*Screens are from the web build of the real apps, running against a seeded lunch rush. Phone frames, status bars and backdrops are added for the README.*
 
 ## Engineering highlights
 
@@ -81,11 +89,14 @@ Kitchens edit a **draft**: sections, dishes, prices, option groups, photos, batc
 ### 6. Photos that look designed
 Staff upload any phone photo. The API normalises it to WebP and runs a salient-object model (**ISNet**, via onnxruntime, on the API box) to remove the background, keeping the dish and its sides and dropping stray blobs. The cut-out floats on the menu like the bundled artwork. If the model isn't sure, the photo is kept as is and shown on a card. Storage is local disk in development and any S3-compatible bucket in production, with immutable keys behind a CDN.
 
-<p align="center"><img src="docs/screens/kitchen-menu-studio.png" alt="Menu studio with an unpublished dish" width="49%" /> <img src="docs/screens/diner-menu-photo.png" alt="The new dish on the student menu, background removed" width="49%" /></p>
+<p align="center"><img src="docs/screens/campus-shop.jpg" alt="Every counter, V-Mart with cut-out product photos, and Remote Prints" /></p>
+
+<p align="center"><img src="docs/screens/kitchen-studio-insights.jpg" alt="Menu Studio and Insights in the kitchen app" /></p>
 
 ### 7. Where should the next canteen go?
 When the admin adds a restaurant, the API ranks every free spot on the campus graph by how much a counter there would cut the average walk to food from classrooms and hostels (hostels weighted for late-night demand). It runs on the same Dijkstra the ETA engine uses.
 
+<p align="center"><img src="docs/screens/admin-campus-map.jpg" alt="Campus admin: every restaurant at a glance, and the walking graph" /></p>
 <p align="center"><img src="docs/screens/admin-best-spot.png" alt="Adding a restaurant with best-spot suggestions" /></p>
 
 ### 8. Sign-in by membership, not by app store
@@ -135,8 +146,6 @@ flowchart LR
 
 The deep dive is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Redis keys and scripts, the order state machine, failure modes, the data model and the path to scale.
 
-<p align="center"><img src="docs/screens/kitchen-tablet.png" alt="Kitchen display on a tablet" /></p>
-
 ## Run it on your Mac
 
 **You need:** Node 22.12 or newer (v22 LTS), Docker Desktop, and either Expo Go on your phone (same Wi-Fi as the Mac) or the Xcode iOS Simulator / Android Studio emulator.
@@ -146,7 +155,7 @@ The deep dive is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Redis keys and
 corepack enable
 
 # 1. Get the code
-cd "/Users/arinsrini/Developer/Remote Bites/Remote-Bites"
+cd ~/Developer/Remote-Bites/Remote-Bites
 git pull
 pnpm install
 
@@ -192,7 +201,13 @@ pnpm load:lunch 1000 40                       # 1,000 students browsing and orde
 
 ### Optional
 - **Razorpay test mode.** Put test keys in `services/api/.env` (see `.env.example`). Checkout switches from the mock gateway to Razorpay Checkout, and `POST /payments/webhooks/razorpay` verifies Razorpay's webhook signature.
-- **iOS Live Activity.** The lock-screen and Dynamic Island view uses `expo-widgets`, which needs a development build: `cd apps/diner && npx expo run:ios`. In Expo Go the app quietly skips it. Android shows an ongoing notification instead.
+- **iOS Live Activity, on your own iPhone for free.** The Lock Screen and Dynamic Island view uses `expo-widgets`, which needs a development build (Expo Go skips it quietly; Android shows an ongoing notification instead). A free Apple ID is enough:
+  1. Install Xcode, open it once, and add your Apple ID under Settings → Accounts (this creates a free *Personal Team*). No simulator download is needed.
+  2. Plug in the iPhone, tap **Trust**, then turn on Settings → Privacy & Security → **Developer Mode**.
+  3. Build and install: `cd apps/diner && RB_IOS_BUNDLE_ID=app.remotebites.diner.yourname pnpm ios:device`. If signing complains, open `apps/diner/ios/RemoteBites.xcworkspace` and pick your Personal Team for both targets.
+  4. On the phone, trust your Apple ID under Settings → General → VPN & Device Management, and allow local network access when asked.
+
+  The build asks only for App Groups, which free accounts can sign; it does not use remote push. Free builds expire after 7 days (run step 3 again). Without push, the Live Activity updates while the app is open or recently backgrounded; updates with the app fully closed need a paid account and APNs.
 - **Google sign-in.** Set `GOOGLE_CLIENT_IDS` on the API. It accepts Google ID tokens whose email passes the same domain rules.
 
 ## Project layout
@@ -248,3 +263,5 @@ Remote Bites started in **July 2023** at VIT Chennai as a concept and a Figma pr
 ## License
 
 MIT © Arindham S
+
+V-Mart product photos are openly licensed (CC0, public domain and CC BY 2.0); sources and authors are in [packages/ui/assets/food/CREDITS.md](packages/ui/assets/food/CREDITS.md).

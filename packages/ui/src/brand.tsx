@@ -89,6 +89,13 @@ const FOOD: Record<string, number> = {
   wrap: require('../assets/food/food-wrap.webp'),
   rice: require('../assets/food/food-rice.webp'),
   cake: require('../assets/food/food-cake.webp'),
+  // V-Mart packshots: openly licensed photos, backgrounds removed. Sources in assets/food/CREDITS.md.
+  'mart:notebook': require('../assets/food/mart-notebook.webp'),
+  'mart:pen': require('../assets/food/mart-pen.webp'),
+  'mart:noodles': require('../assets/food/mart-noodles.webp'),
+  'mart:water': require('../assets/food/mart-water.webp'),
+  'mart:toothpaste': require('../assets/food/mart-toothpaste.webp'),
+  'mart:detergent': require('../assets/food/mart-detergent.webp'),
 };
 
 export function hasFoodImage(key: string): boolean {
@@ -123,7 +130,8 @@ export function FoodImage({
       />
     );
   }
-  if (imageKey.startsWith('mart:')) return <MartGlyph kind={imageKey.slice(5)} size={size} />;
+  // Bundled photo first; packaged goods without one fall back to a drawn glyph.
+  if (imageKey.startsWith('mart:') && !FOOD[imageKey]) return <MartGlyph kind={imageKey.slice(5)} size={size * 0.7} />;
   if (imageKey === 'print') return <MartGlyph kind="print" size={size} />;
   const src = FOOD[imageKey];
   if (!src) return null;

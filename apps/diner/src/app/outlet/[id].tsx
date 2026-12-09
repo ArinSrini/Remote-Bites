@@ -135,7 +135,7 @@ function ItemRow({
       style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: count ? c.accentLine : c.line, alignItems: 'center' }}
     >
       <View style={{ width: 84, height: 84, borderRadius: 18, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', opacity: soldOut || !item.availableNow ? 0.5 : 1 }}>
-        <FoodImage imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} size={item.imageKey.startsWith('mart:') && !item.imageUrl ? 58 : 80} />
+        <FoodImage imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} size={80} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
