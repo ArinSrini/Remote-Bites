@@ -139,7 +139,7 @@ The deep dive is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Redis keys and
 
 ## Run it on your Mac
 
-**You need:** Node 22+, Docker Desktop, and either Expo Go on your phone (same Wi-Fi as the Mac) or the Xcode iOS Simulator / Android Studio emulator.
+**You need:** Node 22.12 or newer (v22 LTS), Docker Desktop, and either Expo Go on your phone (same Wi-Fi as the Mac) or the Xcode iOS Simulator / Android Studio emulator.
 
 ```bash
 # 0. Once: enable pnpm (ships with Node)
