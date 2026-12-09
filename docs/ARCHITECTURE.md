@@ -154,16 +154,63 @@ The server accepts `window ± 1` and compares in constant time. The code is comp
 
 ## 9. Data model
 
-`venues` · `venue_domain_rules` · `invite_codes` · `campus_nodes` · `campus_edges` · `users` · `sessions` · `outlets` (stations, slot capacity, pause) · `menu_items` (stock mode, prep seconds, station, options) · `inventory_ledger` · `orders` (hold refs, slot units, ETA, pickup code, pass secret) · `order_lines` · `order_events` · `payments` · `outbox` · `print_jobs`.
+```
+venues ─┬─ venue_domain_rules          who may sign in, as what
+        ├─ campus_nodes ── campus_edges the walking graph (ETA, best spot)
+        ├─ users                        diners, Staff (role merchant + outlet), admins
+        └─ outlets ──── brands          Mega / Small / Insta Bites, V-Mart, Prints, + custom
+             ├─ outlet_hours, outlet_closures
+             ├─ menu_categories          live sections
+             ├─ menu_items ── inventory_ledger
+             ├─ menu_drafts              the one working draft (absent = same as live)
+             └─ menu_versions            every published snapshot, immutable
+media                                    original · cut-out · thumbnail keys
+orders ── order_lines · order_events · payments
+outbox · audit_log · print_jobs · sessions · invite_codes
+```
 
-The schema lives in `services/api/db/migrations/0001_init.sql`. Money is integer paise everywhere.
+Schema: `services/api/db/migrations/0001_init.sql` (orders, stock, identity) and `0002_catalog_v2.sql` (brands, media, sections, drafts, versions, hours, audit). Money is integer paise everywhere. Dishes are never deleted: leaving the menu sets `archived_at`, so old orders and the stock ledger still resolve.
 
-## 10. Testing
+## 10. Menu curation
+
+The live menu is the newest row in `menu_versions`. `menu_items` and `menu_categories` are its **projection**: what carts, checkout, orders and the ledger join against, so the hot path never parses JSON.
+
+| Step | What happens |
+|---|---|
+| Edit | Every studio call locks the outlet row, loads the draft (or clones the live snapshot), applies one change, keeps sort keys dense, and saves. If the draft now equals live, it's deleted. |
+| Review | `diffMenus(live, draft)` (in `packages/contracts`) lists changes in kitchen words. The same function drives history ("what v7 changed"). |
+| Publish | One transaction: upsert categories and items from the snapshot, archive what left, materialise each dish's option groups onto `menu_items.options`, write an `OPEN` ledger row for batch dishes that were never stocked, insert version *n+1*, delete the draft, stage `menu.published` in the outbox, write the audit row. After commit, Redis counters for new batch dishes are built from the ledger. |
+| Roll back | Apply an old snapshot exactly like a publish, as version *n+1* with the note "Rolled back to v*k*". |
+| Instant | `is_available` (sold out), stock and pause are live switches outside versions. |
+
+Option groups ("Spice", "Add-ons") live in the snapshot and are shared: edit once and every dish using it changes in the same publish. Choice ids are stable across versions, so carts holding `["mint"]` stay valid.
+
+**Hours.** `openState(hours, closures, localTime(now, venue.timezone))` (pure, in contracts) produces `isOpen` and the line diners see ("Opens 7:30", "Closes 22:30", "Closed today · Pongal", "Opens Fri 9:00"). Cart and checkout refuse closed counters; `itemWindow()` does the same for breakfast-only dishes.
+
+## 11. Media pipeline
+
+`POST /media` (Staff or admin) → sharp validates and orients the image and caps it at 1600 px → the original is stored as WebP → for dish photos the image is resized to the model's input (1024² for ISNet, 320² for Silueta), normalised and run through onnxruntime → the mask is min-max normalised and hardened → `keepSubject()` keeps the largest region plus sizeable neighbours that aren't cut off by the frame and drops far-away blobs → the alpha is resized to full size and joined to the RGB → trimmed and stored as `cutout.webp` → a 400 px thumbnail. If the subject covers less than 2% or more than 92% of the frame, the photo is kept plain. A PNG that already has transparency is kept as is.
+
+Keys are `dish/<uuid>/{original,cutout,thumb}.webp` and never reused, so they're served with `Cache-Control: immutable`. `MediaStorage` has a local-disk driver (served at `/media`) and an S3 driver (S3, R2, MinIO), with `MEDIA_PUBLIC_URL` for a CDN. The model is fetched once into `MODEL_DIR` on first boot and warmed in the background. If it can't be fetched, uploads still work, just without cut-outs.
+
+## 12. Roles and admin
+
+| Role | Can |
+|---|---|
+| student · faculty · staff · alumni · guest | order (diner app) |
+| **Staff** (`merchant`, bound to one outlet) | everything for that counter: orders, stock, menu studio, publish/rollback, hours, closures, staff, insights |
+| **admin** (per venue) | add/edit/hide restaurants, open any counter's studio with `?outlet=`, campus places/paths/walk times, best-spot ranking, brands, sign-in rules, activity |
+
+`OutletScope` resolves the counter for every studio call: Staff are pinned to their own; admins must name one in their venue. Removing Staff sets `disabled_at` and revokes their sessions. "Staff" is the internal `merchant` role, because `staff` already means university staff diners. Every publish, rollback, hours change, staff change and admin action writes `audit_log`.
+
+## 13. Testing
 
 | Suite | Covers |
 |---|---|
 | `packages/contracts` | state machine permissions, pass rotation, skew, tampering |
 | `services/api/test/semaphore.test.ts` | 500-way contention, release, reap, exactly-once commit, late payment, freeze atomicity, mixed rush, hold cap, slot capacity, waitlist |
-| `services/api/test/eta.test.ts` | Dijkstra, queueing on one station, parallel cooks, remaining time, scheduled orders not blocking the rush, uncertainty, learning |
+| `services/api/test/eta.test.ts` | Dijkstra, queueing on one station, parallel cooks, remaining time, scheduled orders not blocking the rush, uncertainty, learning, best-spot ranking |
+| `packages/contracts/src/catalog.test.ts` | opening hours across time zones, split shifts, holidays, serving windows; menu diffs |
 | `services/api/test/e2e.test.ts` | the full loop over HTTP and WebSocket against a running API |
+| `services/api/test/studio.e2e.test.ts` | draft invisibility, photo upload + cut-out, review, publish, instant sold-out, serving windows, rollback, holidays, admin creating a restaurant + place + Staff, access control |
 | `tools/load/samosa-rush.mjs` | N concurrent diners vs a batch, over HTTP |

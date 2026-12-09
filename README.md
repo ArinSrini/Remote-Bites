@@ -26,7 +26,7 @@ Remote Bites moves the queue into software. You order from your seat at 12:50. T
 | | |
 |---|---|
 | **Diner app** · `apps/diner` | iOS, Android and web. College-email sign-in, every counter's live prep, walk and ready times, menus with live stock, a cart that *holds* your food, pickup slots, payment, a live order tracker, lock-screen Live Activity, leave-now reminders, a rotating QR pass, V-Mart and Remote Prints. |
-| **Kitchen app** · `apps/merchant` | A tablet kitchen display (phone layout too). Tickets flow New → Cooking → Packed → Ready, live stock with one-tap restock, slot capacity, pause during a rush, QR scanning at hand-off. |
+| **Kitchen app** · `apps/merchant` | For **Staff** (one role per counter, can do everything there): a tablet kitchen display (phone layout too) where tickets flow New → Cooking → Packed → Ready, live stock with one-tap restock, pause during a rush and QR scanning at hand-off. Also a **menu studio** with drafts, review-and-publish, version history and rollback, photo upload with automatic background removal, plus hours, holidays, staff and insights. For the **campus admin**: every restaurant at a glance, adding restaurants with a best-spot suggestion on the map, a campus map editor, brands and sign-in rules. |
 | **API** · `services/api` | NestJS, Postgres and Redis. Runs as three processes from one codebase: `api`, `realtime` and `worker`. |
 | **Design system** · `packages/ui` | **Night Orbit** and its off-white twin **Daylight**, built from the Remote Bites logo: the yellow orbit, the cobalt spark, the retro lettering. |
 | **Contracts** · `packages/contracts` | Types, schemas, the order state machine and pickup-pass crypto, shared by all three. |
@@ -75,7 +75,20 @@ At payment the server issues a random per-order secret. The app derives a fresh 
 ### 4. Events that can't disagree with the database
 Order changes and their events are written in **one Postgres transaction** through a transactional outbox. A worker relays the outbox to a Redis stream with `FOR UPDATE SKIP LOCKED`. Every realtime process tails the stream and fans out to its own sockets, so realtime scales horizontally without a socket.io adapter and without duplicate deliveries. Stock changes, which live only in Redis, publish straight to the stream.
 
-### 5. Sign-in by membership, not by app store
+### 5. Menus that change without breaking lunch
+Kitchens edit a **draft**: sections, dishes, prices, option groups, photos, batch sizes, breakfast-only windows. Diners keep seeing the live menu until someone reviews every change in plain words ("Masala Dosa · Price ₹60 → ₹70") and publishes. Each publish is an immutable **version**; rolling back republishes an old one as a new version, so history is never rewritten. Sold out, availability and stock skip the review and change instantly. Publishing writes the live tables in one transaction, opens stock for new batch dishes through the ledger, and pushes a `menu.published` event so open menus refresh.
+
+### 6. Photos that look designed
+Staff upload any phone photo. The API normalises it to WebP and runs a salient-object model (**ISNet**, via onnxruntime, on the API box) to remove the background, keeping the dish and its sides and dropping stray blobs. The cut-out floats on the menu like the bundled artwork. If the model isn't sure, the photo is kept as is and shown on a card. Storage is local disk in development and any S3-compatible bucket in production, with immutable keys behind a CDN.
+
+<p align="center"><img src="docs/screens/kitchen-menu-studio.png" alt="Menu studio with an unpublished dish" width="49%" /> <img src="docs/screens/diner-menu-photo.png" alt="The new dish on the student menu, background removed" width="49%" /></p>
+
+### 7. Where should the next canteen go?
+When the admin adds a restaurant, the API ranks every free spot on the campus graph by how much a counter there would cut the average walk to food from classrooms and hostels (hostels weighted for late-night demand). It runs on the same Dijkstra the ETA engine uses.
+
+<p align="center"><img src="docs/screens/admin-best-spot.png" alt="Adding a restaurant with best-spot suggestions" /></p>
+
+### 8. Sign-in by membership, not by app store
 A venue (a campus now, later an office or an airport) lists email domains and the role each one grants:
 
 | Domain | Role |
@@ -93,16 +106,18 @@ A 6-digit email code proves ownership. Access tokens are short-lived JWTs. Refre
 flowchart LR
   subgraph Apps["Apps"]
     D[Diner app<br/>iOS · Android · web]
-    M[Kitchen app<br/>tablet · phone]
+    M[Kitchen app<br/>Staff · campus admin]
   end
   subgraph API["services/api: one codebase, three processes"]
-    A[api<br/>REST · auth · domain modules]
+    A[api<br/>REST · auth · menus · media · admin]
     R[realtime<br/>socket.io gateway]
     W[worker<br/>hold reaper · outbox relay · sweeper]
   end
   PG[(Postgres<br/>source of truth · ledger · outbox)]
   RD[(Redis<br/>semaphores · holds · event stream)]
   PAY[Razorpay<br/>or mock gateway]
+  S3[(Media<br/>local disk or S3 · CDN)]
+  CUT[Background removal<br/>ISNet · onnxruntime]
 
   D -- HTTPS --> A
   M -- HTTPS --> A
@@ -114,6 +129,8 @@ flowchart LR
   W --> RD
   RD -- stream --> R
   PAY -- signed webhook --> A
+  A --> CUT
+  A --> S3
 ```
 
 The deep dive is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Redis keys and scripts, the order state machine, failure modes, the data model and the path to scale.
@@ -136,13 +153,15 @@ pnpm install
 # 2. Start Postgres, Redis, Mailpit (sign-in emails) and MinIO
 pnpm infra:up
 
-# 3. Create the schema and seed VIT Chennai (5 counters, menus, campus graph)
+# 3. Create the schema and seed VIT Chennai (5 counters, menus, hours, campus graph, an admin)
 pnpm db:migrate
 pnpm db:seed
 
 # 4. Start the API (api + realtime + worker in one process for dev)
 pnpm dev:api              # http://localhost:4000/health
 ```
+
+The first time the API starts it downloads the background-removal model (ISNet, about 180 MB) into `services/api/.cache/models`. That happens once; it is git-ignored. For a smaller download set `CUTOUT_MODEL=silueta` (about 45 MB) in `services/api/.env`, or `off` to keep photos as uploaded.
 
 Then, in two more terminals:
 
@@ -152,17 +171,21 @@ pnpm dev:diner            # press i for iOS Simulator, a for Android, w for web,
 pnpm dev:merchant         # same, on port 8082; open it on an iPad or a browser window
 ```
 
-**Signing in.** In the diner app use any `@vitstudent.ac.in`, `@vit.ac.in` or `@vitalum.ac.in` address. In development the code shows up as a "tap to use" chip, and every email also lands in Mailpit at http://localhost:8025. In the kitchen app, tap a counter (for example `gymkhana`) and do the same.
+**Signing in.** In the diner app use any `@vitstudent.ac.in`, `@vit.ac.in` or `@vitalum.ac.in` address. In development the code shows up as a "tap to use" chip, and every email also lands in Mailpit at http://localhost:8025. In the kitchen app, tap a counter (for example `gymkhana`) to sign in as its **Staff**, or **campus admin** (`admin@remotebites.dev`).
 
 **Try the whole loop.** In the diner app, set your spot to AB1, open Gymkhana Canteen, hold a samosa, pay (the mock gateway needs no account), then watch the order move in the diner app as you tap Accept → Start cooking → Mark packed → Mark ready on the kitchen board. Scan the pass, or type the order number and 4-digit code.
+
+**Curate a menu.** In the kitchen app as Food Court Staff, open **Menu** → **Add dish**, upload a photo (the background is removed), set a price, and save it to the draft. Open the student app: nothing has changed yet. Back in the kitchen, tap **Review & publish**, read the change list and publish. The dish appears on every open phone. **History** rolls back in one tap.
+
+**Run the campus.** Sign in as `admin@remotebites.dev`. Add a restaurant (the map highlights the best spot), give it a Staff email, then sign in as that person and build its menu. **Map** edits places, paths and walking times; **Access** manages brands and which email domains can sign in.
 
 **Phone on Wi-Fi.** The apps find the API automatically at your Mac's LAN address, port 4000. If your Mac firewall asks, allow Node. To point elsewhere, set `EXPO_PUBLIC_API_URL`.
 
 **Tests**
 
 ```bash
-pnpm --filter @remote-bites/contracts test   # state machine, pass crypto
-pnpm test:api                                 # semaphore + ETA, plus the e2e loop if the API is running
+pnpm --filter @remote-bites/contracts test   # state machine, pass crypto, opening hours, menu diffs
+pnpm test:api                                 # semaphore + ETA, plus the e2e loop and menu studio/admin e2e if the API is running
 pnpm load:rush                                # 300 diners vs 10 samosas over HTTP
 ```
 
@@ -192,7 +215,7 @@ Nothing here is specific to a college except the seed data:
 - **Airports.** Order at security, collect at the gate. The walking graph becomes terminals and gates, and boarding time becomes the deadline the ETA engine plans around.
 - **Hospitals, stadiums, tech parks.** Anywhere there's a fixed rush, a short walk and a long queue.
 
-Adding a venue is rows, not code: domain rules, a walking graph, counters and menus.
+Adding a venue is rows, not code, and now it's screens too: an admin draws the walking graph, adds counters, and hands each one to its Staff, who build their own menus.
 
 ## Path to scale
 
