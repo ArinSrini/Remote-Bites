@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Remote Bites Kitchen",
+    "slug": "remote-bites-merchant",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "remotebiteskitchen",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0A0B10",
+    "ios": {
+      "bundleIdentifier": "app.remotebites.merchant",
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "app.remotebites.merchant",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-foreground.png",
+        "backgroundImage": "./assets/images/adaptive-background.png"
+      }
+    },
+    "web": { "output": "single", "favicon": "./assets/images/favicon.png" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#0A0B10", "image": "./assets/images/splash-icon.png", "imageWidth": 220 }],
+      ["expo-camera", { "cameraPermission": "Scan diners' pickup passes at the counter." }],
+      ["expo-notifications", { "color": "#FFC20E" }]
+    ],
+    "experiments": { "typedRoutes": false, "reactCompiler": false }
+  }
+}
