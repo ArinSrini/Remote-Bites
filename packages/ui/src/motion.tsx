@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { type ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -41,6 +41,13 @@ export const haptic = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
+/**
+ * On the web a button role renders a real <button>, and a <button> may not hold
+ * another one. A Tap inside a Tap (the + on a menu row, the arrows on a section
+ * row) therefore drops the element role on web; it stays focusable and labelled.
+ */
+const InsideTap = createContext(false);
+
 export interface TapProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   /** How far to sink on press. */
@@ -50,12 +57,14 @@ export interface TapProps extends Omit<PressableProps, 'style'> {
 }
 
 /** Pressable that sinks the instant a finger lands and springs back on release. */
-export function Tap({ style, depth = 0.97, haptics = true, onPressIn, onPressOut, onPress, disabled, children, ...rest }: TapProps) {
+export function Tap({ style, depth = 0.97, haptics = true, onPressIn, onPressOut, onPress, disabled, children, accessibilityRole, ...rest }: TapProps) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const nested = useContext(InsideTap);
+  const role = accessibilityRole ?? 'button';
   return (
     <AnimatedPressable
-      accessibilityRole="button"
+      accessibilityRole={Platform.OS === 'web' && nested && role === 'button' ? undefined : role}
       disabled={disabled}
       onPressIn={(e) => {
         scale.value = withSpring(depth, springs.press);
@@ -72,7 +81,7 @@ export function Tap({ style, depth = 0.97, haptics = true, onPressIn, onPressOut
       style={[style, anim, disabled ? { opacity: 0.45 } : null]}
       {...rest}
     >
-      {children}
+      <InsideTap.Provider value>{children}</InsideTap.Provider>
     </AnimatedPressable>
   );
 }

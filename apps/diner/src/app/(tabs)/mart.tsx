@@ -1,20 +1,21 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR, type MenuItem, type StockSnapshot } from '@remote-bites/contracts';
-import { ApiError, useRoom, useSession } from '@remote-bites/client';
-import { Chip, enter, haptic, Icon, MartGlyph, Screen, StockBadge, T, Tap, useTheme } from '@remote-bites/ui';
+import { useRoom } from '@remote-bites/client';
+import { Chip, enter, MartGlyph, Screen, StockBadge, T, Tap, useTheme } from '@remote-bites/ui';
+import { AddControl } from '@/components/bits';
 import { CartPill } from '@/components/cart-pill';
-import { useToast } from '@/components/toast';
+import { useCartOps } from '@/lib/cart';
 import { mins } from '@/lib/campus';
-import { keys, useHome, useOutlet } from '@/lib/queries';
+import { useHome, useOutlet } from '@/lib/queries';
 
-function Tile({ item, stock, onAdd }: { item: MenuItem; stock?: StockSnapshot; onAdd: () => void }) {
+function Tile({ item, stock, count, busy, closed, onAdd, onMinus }: { item: MenuItem; stock?: StockSnapshot; count: number; busy: boolean; closed: boolean; onAdd: () => void; onMinus: () => void }) {
   const { c } = useTheme();
-  const out = stock?.free === 0;
+  const out = !item.isAvailable || (stock?.free === 0 && count === 0);
+  const cannot = out || closed || !item.availableNow;
   return (
-    <Tap onPress={() => router.push(`/item/${item.id}`)} style={{ flex: 1, padding: 12, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, gap: 8, opacity: out ? 0.55 : 1 }}>
+    <Tap onPress={() => router.push(`/item/${item.id}`)} style={{ flex: 1, padding: 12, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: count ? c.accentLine : c.line, gap: 8, opacity: out ? 0.55 : 1 }}>
       <View style={{ height: 92, borderRadius: 16, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
         <MartGlyph kind={item.imageKey.replace('mart:', '')} size={64} />
       </View>
@@ -26,33 +27,18 @@ function Tile({ item, stock, onAdd }: { item: MenuItem; stock?: StockSnapshot; o
           <T variant="bodyStrong">{formatINR(item.pricePaise)}</T>
           <StockBadge stock={stock} />
         </View>
-        <Tap onPress={onAdd} disabled={out} accessibilityLabel={`Add ${item.name}`} hitSlop={8} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: out ? c.surface2 : c.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="plus" size={18} color={out ? c.textFaint : c.onAccent} strokeWidth={2.4} />
-        </Tap>
+        <AddControl name={item.name} count={count} busy={busy} blocked={cannot} plusBlocked={stock?.free === 0} onAdd={onAdd} onMinus={onMinus} />
       </View>
     </Tap>
   );
 }
 
 export default function Mart() {
-  const { api } = useSession();
-  const qc = useQueryClient();
-  const toast = useToast();
+  const ops = useCartOps();
   const home = useHome();
   const mart = home.data?.outlets.find((o) => o.outlet.brand === 'mart');
   const detail = useOutlet(mart?.outlet.id ?? '');
   useRoom({ outletId: mart?.outlet.id });
-
-  const add = async (item: MenuItem) => {
-    try {
-      await api.post('/cart/items', { itemId: item.id, qty: 1, optionIds: [] });
-      haptic.add();
-      void qc.invalidateQueries({ queryKey: keys.cart });
-    } catch (e) {
-      haptic.warn();
-      toast({ title: e instanceof ApiError ? e.message : 'Could not add that', tone: 'danger', icon: 'x' });
-    }
-  };
 
   const items = detail.data?.items ?? [];
   const rows: MenuItem[][] = [];
@@ -60,22 +46,40 @@ export default function Mart() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen bottomInset={ops.lines.length ? 190 : 120}>
         <View style={{ gap: 6 }}>
           <T variant="label">Hostel essentials · packed for pickup</T>
           <T variant="display">V-Mart</T>
           {mart ? (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Chip label="Packed in ~1 min" icon="bolt" />
-              {mart.walkSeconds > 0 ? <Chip label={`${mins(mart.walkSeconds)} min walk`} icon="walk" /> : null}
-            </View>
+            mart.outlet.isOpen ? (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <Chip label="Packed in ~1 min" icon="bolt" />
+                {mart.walkSeconds > 0 ? <Chip label={`${mins(mart.walkSeconds)} min walk`} icon="walk" /> : null}
+              </View>
+            ) : (
+              <View style={{ gap: 6, alignItems: 'flex-start' }}>
+                <Chip label={mart.outlet.statusNote ?? 'Closed now'} tone="danger" icon="clock" />
+                <T variant="small" tone="textMuted">
+                  Have a look around. You can order as soon as it opens.
+                </T>
+              </View>
+            )
           ) : null}
         </View>
         <View style={{ gap: 12 }}>
           {rows.map((row, i) => (
             <Animated.View key={i} entering={enter(i)} style={{ flexDirection: 'row', gap: 12 }}>
               {row.map((item) => (
-                <Tile key={item.id} item={item} stock={detail.data?.stock[item.id]} onAdd={() => void add(item)} />
+                <Tile
+                  key={item.id}
+                  item={item}
+                  stock={detail.data?.stock[item.id]}
+                  count={ops.counts[item.id] ?? 0}
+                  busy={!!ops.busy[item.id]}
+                  closed={!mart?.outlet.isOpen}
+                  onAdd={() => void ops.add(item)}
+                  onMinus={() => void ops.removeOne(item.id)}
+                />
               ))}
               {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
             </Animated.View>

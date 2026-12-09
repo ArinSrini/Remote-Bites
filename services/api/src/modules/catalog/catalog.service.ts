@@ -281,6 +281,20 @@ export class CatalogService {
     return { outlets: cards, readyNow: insta.map((i) => ({ item: toItem(i), stock: stock[i.id] ?? null })) };
   }
 
+  async many(venueId: string, ids: string[]) {
+    const rows = await this.db.query<ItemRow & { outlet_name: string }>(
+      `select x.*, o.name as outlet_name from (${ITEM_SELECT}) x join outlets o on o.id = x.outlet_id
+        where o.venue_id = $1 and o.is_active and x.archived_at is null and x.id = any($2::uuid[])`,
+      [venueId, ids],
+    );
+    const stock = await this.stockFor(rows);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.flatMap((id) => {
+      const r = byId.get(id);
+      return r ? [{ item: toItem(r), outletName: r.outlet_name, stock: stock[r.id] ?? null }] : [];
+    });
+  }
+
   async search(venueId: string, q: string) {
     const term = `%${q.trim().toLowerCase()}%`;
     const rows = await this.db.query<ItemRow & { outlet_name: string }>(

@@ -12,9 +12,11 @@ export interface Prefs {
   /** Where the diner usually orders from; drives walk-time estimates. */
   homeNodeId: string | null;
   vegOnly: boolean;
+  /** Saved dishes (ids, newest first). Kept on the device. */
+  favourites: string[];
 }
 
-const DEFAULTS: Prefs = { theme: 'system', leaveReminders: true, stepUpdates: true, homeNodeId: null, vegOnly: false };
+const DEFAULTS: Prefs = { theme: 'system', leaveReminders: true, stepUpdates: true, homeNodeId: null, vegOnly: false, favourites: [] };
 const KEY = 'rb.prefs.v1';
 
 interface PrefsValue {

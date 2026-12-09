@@ -5,9 +5,10 @@ import { Platform, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR } from '@remote-bites/contracts';
 import { ApiError, usePrefs, useSession } from '@remote-bites/client';
-import { Button, Card, enter, haptic, Icon, MartGlyph, Screen, T, Tap, Toggle, useTheme, Wordmark } from '@remote-bites/ui';
+import { Button, Card, Chip, enter, haptic, Icon, MartGlyph, Screen, T, Tap, Toggle, useTheme, Wordmark } from '@remote-bites/ui';
 import { Stepper } from '@/components/bits';
 import { useToast } from '@/components/toast';
+import { useHome } from '@/lib/queries';
 import type { CheckoutResponse } from '@/lib/types';
 
 interface Upload {
@@ -23,6 +24,9 @@ export default function Prints() {
   const { api } = useSession();
   const { prefs } = usePrefs();
   const toast = useToast();
+  const home = useHome();
+  const shop = home.data?.outlets.find((o) => o.outlet.brand === 'prints')?.outlet;
+  const closed = shop ? !shop.isOpen : false;
   const [job, setJob] = useState<Upload | null>(null);
   const [copies, setCopies] = useState(1);
   const [color, setColor] = useState(false);
@@ -80,6 +84,14 @@ export default function Prints() {
         <T variant="body" tone="textMuted">
           Upload from class, collect it printed at the library counter. B/W ₹2 a side, ₹1.50 double-sided, colour ₹10.
         </T>
+        {closed ? (
+          <View style={{ gap: 6, alignItems: 'flex-start' }}>
+            <Chip label={shop?.statusNote ?? 'Closed now'} tone="danger" icon="clock" />
+            <T variant="small" tone="textMuted">
+              You can upload now and check the price. Paying opens when the counter does.
+            </T>
+          </View>
+        ) : null}
       </View>
 
       {!job ? (
@@ -151,7 +163,13 @@ export default function Prints() {
               <Icon name="print" size={28} color={c.accentText} />
             </Card>
           ) : null}
-          <Button label={quote ? `Pay ${formatINR(quote.totalPaise)}` : 'Pay'} icon="shield" onPress={pay} loading={busy === 'pay'} disabled={!quote} />
+          <Button
+            label={closed ? (shop?.statusNote ?? 'Closed now') : quote ? `Pay ${formatINR(quote.totalPaise)}` : 'Pay'}
+            icon={closed ? 'clock' : 'shield'}
+            onPress={pay}
+            loading={busy === 'pay'}
+            disabled={!quote || closed}
+          />
         </Animated.View>
       )}
     </Screen>

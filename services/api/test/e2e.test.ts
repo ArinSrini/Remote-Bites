@@ -112,6 +112,38 @@ describe.skipIf(!up)('the full lunch loop', () => {
     await waitFor(() => dinerSock.events.some((e) => e.type === 'stock.changed' && e.stock.held === 2));
   });
 
+  it('never broadcasts a stock count for a cooked-to-order dish', async () => {
+    // Regression: taking one back out of the cart used to publish an empty
+    // snapshot (0 of 0), which every phone showed as "sold out".
+    const cook = await signIn('foodcourt@outlets.remotebites.dev');
+    const hours = (await call('/studio/outlet', { token: cook.token })).hours;
+    await call('/studio/outlet/hours', {
+      method: 'PUT',
+      token: cook.token,
+      body: { hours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens: '00:00', closes: '23:59' })) },
+    });
+    const other = await signIn(`e2e.mto.${stamp}@vitstudent.ac.in`);
+    const sock = await socketFor(other.token);
+    try {
+      const home = await call('/home?from=ab1', { token: other.token });
+      const court = home.outlets.find((o: any) => o.outlet.name === 'Food Court').outlet;
+      sock.s.emit('subscribe', { outletId: court.id });
+      await new Promise((r) => setTimeout(r, 200));
+      const detail = await call(`/outlets/${court.id}?from=ab1`, { token: other.token });
+      const dish = detail.items.find((i: any) => i.stockMode === 'made_to_order' && i.availableNow && i.isAvailable && !i.options.some((g: any) => g.min > 0));
+      expect(dish).toBeTruthy();
+      expect(detail.stock[dish.id]).toBeUndefined();
+      await call('/cart/items', { token: other.token, body: { itemId: dish.id, qty: 1, optionIds: [] } });
+      await call('/cart/items/remove', { token: other.token, body: { itemId: dish.id, qty: 1 } });
+      await new Promise((r) => setTimeout(r, 300));
+      expect(sock.events.filter((e) => e.type === 'stock.changed' && e.stock.itemId === dish.id)).toHaveLength(0);
+      expect((await call(`/items/${dish.id}`, { token: other.token })).stock).toBeNull();
+    } finally {
+      sock.s.close();
+      await call('/studio/outlet/hours', { method: 'PUT', token: cook.token, body: { hours } });
+    }
+  });
+
   it('quotes a ready time and a time to leave', async () => {
     const { eta } = await call('/cart/quote?from=ab1', { token: diner.token });
     expect(new Date(eta.leaveAt).getTime()).toBeLessThan(new Date(eta.readyAt).getTime());
@@ -202,6 +234,37 @@ describe.skipIf(!up)('the full lunch loop', () => {
   });
 
   it('prints a PDF through the same order pipeline', async () => {
+    // Same as the canteen: the library counter keeps real hours, so open it for the run.
+    const printer = await signIn('prints@outlets.remotebites.dev');
+    const printHours = (await call('/studio/outlet', { token: printer.token })).hours;
+    await call('/studio/outlet/hours', {
+      method: 'PUT',
+      token: printer.token,
+      body: { hours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens: '00:00', closes: '23:59' })) },
+    });
+    try {
+      await printOne();
+    } finally {
+      await call('/studio/outlet/hours', { method: 'PUT', token: printer.token, body: { hours: printHours } });
+    }
+  });
+
+  it('refuses to take money for a print when the counter is closed', async () => {
+    const printer = await signIn('prints@outlets.remotebites.dev');
+    await call('/studio/outlet/open', { token: printer.token, body: { open: false } });
+    try {
+      const pdf = await (await import('pdf-lib')).PDFDocument.create();
+      pdf.addPage();
+      const form = new FormData();
+      form.append('file', new Blob([await pdf.save()], { type: 'application/pdf' }), 'late-night.pdf');
+      const job = await call('/prints/upload', { token: diner.token, form });
+      await expect(call(`/prints/jobs/${job.jobId}/checkout`, { token: diner.token, body: { copies: 1, color: false, duplex: true } })).rejects.toThrow(/409/);
+    } finally {
+      await call('/studio/outlet/open', { token: printer.token, body: { open: true } });
+    }
+  });
+
+  async function printOne() {
     const pdf = await (await import('pdf-lib')).PDFDocument.create();
     for (let i = 0; i < 3; i++) pdf.addPage();
     const form = new FormData();
@@ -212,5 +275,5 @@ describe.skipIf(!up)('the full lunch loop', () => {
     expect(res.order.totalPaise).toBe(3 * 2 * 150);
     await pay(res.order, res.payment.checkoutUrl);
     expect((await call(`/orders/${res.order.id}`, { token: diner.token })).status).toBe('PLACED');
-  });
+  }
 });

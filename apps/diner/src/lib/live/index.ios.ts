@@ -1,3 +1,4 @@
+import { isRunningInExpoGo, requireOptionalNativeModule } from 'expo';
 import type { LiveOrderState, LiveOrderSurface } from './types';
 
 /**
@@ -13,6 +14,12 @@ const running = new Map<string, Instance>();
 
 function load(): Factory | null {
   if (factory !== undefined) return factory;
+  // Check before requiring: loading expo-widgets without its native half throws
+  // at import time, which Expo Go reports as a red error even when caught.
+  if (isRunningInExpoGo() || !requireOptionalNativeModule('ExpoWidgets')) {
+    factory = null;
+    return factory;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     factory = (require('./OrderActivity') as { default: Factory }).default;

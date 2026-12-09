@@ -8,6 +8,7 @@ import { enter, Icon, IconButton, Screen, T, TabIcon, type TabIconName, Tap, use
 import { LiveOrderCard, OutletCard, ReadyNowCard, SectionTitle } from '@/components/cards';
 import { CartPill } from '@/components/cart-pill';
 import { placeLabel } from '@/lib/campus';
+import { useFavouriteDishes } from '@/lib/favourites';
 import { ACTIVE, useCampus, useHome, useOrders } from '@/lib/queries';
 
 function greeting(d = new Date()) {
@@ -35,6 +36,8 @@ export default function Home() {
   const campus = useCampus();
   const home = useHome();
   const orders = useOrders();
+  const favourites = useFavouriteDishes();
+  const favDishes = favourites.data ?? [];
   useFocusEffect(
     useCallback(() => {
       void orders.refetch();
@@ -59,6 +62,7 @@ export default function Home() {
             refreshing={home.isRefetching}
             onRefresh={() => {
               void home.refetch();
+              void favourites.refetch();
               void orders.refetch();
             }}
           />
@@ -133,6 +137,17 @@ export default function Home() {
             </Tap>
           ))}
         </View>
+
+        {favDishes.length ? (
+          <View style={{ gap: 12 }}>
+            <SectionTitle title="Your favourites" hint={`${favDishes.length} saved`} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
+              {favDishes.map((r) => (
+                <ReadyNowCard key={r.item.id} item={r.item} stock={r.stock} caption={r.outletName} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {home.data?.readyNow.length ? (
           <View style={{ gap: 12 }}>

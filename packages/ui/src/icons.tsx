@@ -64,11 +64,11 @@ const P: Record<string, string[]> = {
 
 export type IconName = keyof typeof P;
 
-export function Icon({ name, size = 22, color, strokeWidth = 1.8 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' }: { name: IconName; size?: number; color?: string; strokeWidth?: number; fill?: string }) {
   const { c } = useTheme();
   const stroke = color ?? c.text;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {name === 'orders' || name === 'help' || name === 'info' ? <Circle cx={12} cy={12} r={8.5} /> : null}
       {name === 'search' ? <Circle cx={11} cy={11} r={7} /> : null}
       {name === 'user' ? <Circle cx={12} cy={8} r={4} /> : null}

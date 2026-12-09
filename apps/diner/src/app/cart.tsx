@@ -10,6 +10,7 @@ import { Empty, Header, SlotPicker, Stepper } from '@/components/bits';
 import { useCountdown } from '@/components/cart-pill';
 import { useToast } from '@/components/toast';
 import { mins, placeLabel } from '@/lib/campus';
+import { useCartOps } from '@/lib/cart';
 import { goTab } from '@/lib/nav';
 import { keys, useCampus, useCart, useOutlet } from '@/lib/queries';
 import type { CheckoutResponse } from '@/lib/types';
@@ -44,16 +45,10 @@ export default function CartScreen() {
     return () => clearInterval(t);
   }, [lines.length, api, qc]);
 
-  const change = async (itemId: string, holdId: string | null, delta: 1 | -1, optionIds: string[]) => {
-    try {
-      if (delta > 0) await api.post('/cart/items', { itemId, qty: 1, optionIds });
-      else await api.post('/cart/items/remove', { itemId, holdId, qty: 1 });
-      haptic.tap();
-    } catch (e) {
-      haptic.warn();
-      toast({ title: e instanceof ApiError ? e.message : 'Could not update', tone: 'danger', icon: 'x' });
-    }
-    void qc.invalidateQueries({ queryKey: keys.cart });
+  const ops = useCartOps();
+  const change = async (itemId: string, name: string, holdId: string | null, delta: 1 | -1, optionIds: string[]) => {
+    if (delta > 0) await ops.add({ id: itemId, name }, 1, optionIds);
+    else await ops.removeOne(itemId, holdId);
   };
 
   const pay = async () => {
@@ -125,7 +120,7 @@ export default function CartScreen() {
                   ) : null}
                   <T variant="smallStrong">{formatINR(l.unitPricePaise * l.qty)}</T>
                 </View>
-                <Stepper value={l.qty} onMinus={() => change(l.itemId, l.holdId, -1, l.optionIds)} onPlus={() => change(l.itemId, l.holdId, 1, l.optionIds)} />
+                <Stepper value={l.qty} onMinus={() => change(l.itemId, l.name, l.holdId, -1, l.optionIds)} onPlus={() => change(l.itemId, l.name, l.holdId, 1, l.optionIds)} />
               </Card>
             </Animated.View>
           ))}

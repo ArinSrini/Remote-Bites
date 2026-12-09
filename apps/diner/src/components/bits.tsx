@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { clock, type FoodType, type SlotSnapshot } from '@remote-bites/contracts';
-import { FoodTypeMark, haptic, Icon, IconButton, T, Tap, useTheme } from '@remote-bites/ui';
+import { FoodTypeMark, haptic, Icon, IconButton, layout, T, Tap, useTheme } from '@remote-bites/ui';
 
 export function Header({ title, right, onBack }: { title?: ReactNode; right?: ReactNode; onBack?: () => void }) {
   return (
@@ -22,21 +23,104 @@ export function Header({ title, right, onBack }: { title?: ReactNode; right?: Re
   );
 }
 
-export function Stepper({ value, onMinus, onPlus, plusDisabled, size = 'md' }: { value: number; onMinus: () => void; onPlus: () => void; plusDisabled?: boolean; size?: 'md' | 'lg' }) {
+export function Stepper({
+  value,
+  onMinus,
+  onPlus,
+  plusDisabled,
+  size = 'md',
+  inCart = false,
+}: {
+  value: number;
+  onMinus: () => void;
+  onPlus: () => void;
+  plusDisabled?: boolean;
+  size?: 'md' | 'lg';
+  /** Yellow when it's counting what's already in the cart, like the menu row's pill. */
+  inCart?: boolean;
+}) {
   const { c } = useTheme();
   const h = size === 'lg' ? 56 : 40;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', height: h, borderRadius: h / 2, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: h, borderRadius: h / 2, backgroundColor: inCart ? c.accentSoft : c.surface, borderWidth: 1, borderColor: inCart ? c.accentLine : c.lineStrong }}>
       <Tap onPress={onMinus} accessibilityLabel="Remove one" style={{ width: h, height: h, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="minus" size={18} strokeWidth={2.2} />
+        <Icon name="minus" size={18} strokeWidth={2.2} color={inCart ? c.accentText : undefined} />
       </Tap>
-      <T variant="bodyStrong" style={{ minWidth: 18, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+      <T variant="bodyStrong" color={inCart ? c.accentText : undefined} style={{ minWidth: 18, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
         {value}
       </T>
       <Tap onPress={onPlus} disabled={plusDisabled} accessibilityLabel="Add one" style={{ width: h, height: h, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="plus" size={18} strokeWidth={2.2} />
+        <Icon name="plus" size={18} strokeWidth={2.2} color={inCart ? c.accentText : undefined} />
       </Tap>
     </View>
+  );
+}
+
+/**
+ * The add button on a menu row or tile. Empty, it's a yellow plus; once the dish
+ * is in the cart it grows into a yellow − count + pill, so the row always shows
+ * how many you have and lets you change it without opening the dish.
+ */
+export function AddControl({
+  name,
+  count,
+  busy,
+  blocked,
+  plusBlocked,
+  onAdd,
+  onMinus,
+}: {
+  name: string;
+  count: number;
+  busy?: boolean;
+  /** Can't add at all (sold out, closed, off the menu). */
+  blocked?: boolean;
+  /** Can't add more, but what's in the cart can still be taken out. */
+  plusBlocked?: boolean;
+  onAdd: () => void;
+  onMinus: () => void;
+}) {
+  const { c } = useTheme();
+  const h = 38;
+  if (count === 0) {
+    return (
+      <Animated.View layout={layout} entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}>
+        <Tap
+          onPress={onAdd}
+          disabled={blocked || busy}
+          accessibilityLabel={`Add ${name}`}
+          hitSlop={8}
+          style={{ width: h, height: h, borderRadius: h / 2, backgroundColor: blocked ? c.surface2 : c.accent, alignItems: 'center', justifyContent: 'center' }}
+        >
+          {busy ? <ActivityIndicator size="small" color={c.onAccent} /> : <Icon name="plus" size={18} color={blocked ? c.textFaint : c.onAccent} strokeWidth={2.4} />}
+        </Tap>
+      </Animated.View>
+    );
+  }
+  const noMore = blocked || plusBlocked;
+  return (
+    <Animated.View
+      layout={layout}
+      entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
+      exiting={FadeOut.duration(120)}
+      style={{ flexDirection: 'row', alignItems: 'center', height: h, borderRadius: h / 2, backgroundColor: c.accent, opacity: busy ? 0.85 : 1 }}
+    >
+      <Tap onPress={onMinus} disabled={busy} accessibilityLabel={`Remove one ${name}`} hitSlop={{ top: 8, bottom: 8, left: 8 }} style={{ width: h, height: h, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="minus" size={16} color={c.onAccent} strokeWidth={2.6} />
+      </Tap>
+      <T variant="bodyStrong" color={c.onAccent} accessibilityLabel={`${count} in cart`} style={{ minWidth: 16, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+        {count}
+      </T>
+      <Tap
+        onPress={onAdd}
+        disabled={busy || noMore}
+        accessibilityLabel={`Add another ${name}`}
+        hitSlop={{ top: 8, bottom: 8, right: 8 }}
+        style={{ width: h, height: h, alignItems: 'center', justifyContent: 'center', opacity: noMore ? 0.35 : 1 }}
+      >
+        <Icon name="plus" size={16} color={c.onAccent} strokeWidth={2.6} />
+      </Tap>
+    </Animated.View>
   );
 }
 

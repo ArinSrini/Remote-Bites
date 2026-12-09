@@ -30,6 +30,13 @@ export class CatalogController {
     return this.catalog.outletDetail(id, from || null);
   }
 
+  /** Several dishes by id (a diner's favourites), in the order asked for. Gone or archived ones are skipped. */
+  @Get('items')
+  many(@CurrentUser() user: AuthUser, @Query('ids') ids = '') {
+    const list = [...new Set(ids.split(',').map((s) => s.trim()))].filter((s) => /^[0-9a-f-]{36}$/i.test(s)).slice(0, 40);
+    return list.length ? this.catalog.many(user.venueId, list) : [];
+  }
+
   @Get('items/:id')
   item(@Param('id', ParseUUIDPipe) id: string) {
     return this.catalog.item(id);

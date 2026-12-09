@@ -1,16 +1,17 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { formatINR, type OptionGroup } from '@remote-bites/contracts';
 import { ApiError, useRoom, useSession } from '@remote-bites/client';
+import { useCartOps } from '@/lib/cart';
+import { useFavourites } from '@/lib/favourites';
 import { BottomBar, Button, Chip, enter, FoodImage, haptic, IconButton, Screen, SparkMark, StockPips, T, Tap, useTheme, Wordmark } from '@remote-bites/ui';
 import { Header, Stepper, VegDot } from '@/components/bits';
 import { useCountdown } from '@/components/cart-pill';
 import { useToast } from '@/components/toast';
 import { mins } from '@/lib/campus';
-import { keys, useCart, useItem } from '@/lib/queries';
+import { useItem } from '@/lib/queries';
 
 function FloatingHero({ imageKey, imageUrl, cutout }: { imageKey: string; imageUrl: string | null; cutout: boolean }) {
   const { c } = useTheme();
@@ -73,15 +74,15 @@ export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { api } = useSession();
-  const qc = useQueryClient();
   const toast = useToast();
   const q = useItem(id);
-  const cart = useCart();
+  const ops = useCartOps();
+  const cart = ops.cart;
+  const favs = useFavourites();
   useRoom({ outletId: q.data?.outlet.id });
 
   const [picked, setPicked] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
-  const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<number | null>(null);
 
   useEffect(() => {
@@ -112,32 +113,11 @@ export default function ItemScreen() {
     });
   };
 
-  const add = async () => {
-    setBusy(true);
-    try {
-      await api.post('/cart/items', { itemId: item.id, qty, optionIds: picked });
-      haptic.add();
-      await qc.invalidateQueries({ queryKey: keys.cart });
-      setQty(1);
-    } catch (e) {
-      haptic.warn();
-      if (e instanceof ApiError && e.code === 'cart_other_outlet') {
-        toast({ title: 'Your cart is from another counter', body: 'Tap to review it, or clear it to order here.', tone: 'danger', icon: 'x', onPress: () => router.push('/cart') });
-      } else {
-        toast({ title: e instanceof ApiError ? e.message : 'Could not add that', tone: 'danger', icon: 'x' });
-      }
-    } finally {
-      setBusy(false);
-    }
+  const busy = !!ops.busy[item.id];
+  const add = async (n = qty) => {
+    if (await ops.add(item, n, picked)) setQty(1);
   };
-
-  const release = async () => {
-    const last = mineLines[mineLines.length - 1];
-    if (!last) return;
-    await api.post('/cart/items/remove', { itemId: item.id, holdId: last.holdId, qty: 1 }).catch(() => undefined);
-    haptic.tap();
-    void qc.invalidateQueries({ queryKey: keys.cart });
-  };
+  const release = () => void ops.removeOne(item.id);
 
   const notify = async () => {
     try {
@@ -154,7 +134,17 @@ export default function ItemScreen() {
       <Screen bottomInset={170}>
         <Header
           title={outlet.brand !== 'mart' ? <Wordmark brand={outlet.brand} height={18} /> : outlet.name}
-          right={<IconButton name="heart" label="Save to favourites" onPress={() => haptic.tap()} />}
+          right={
+            <IconButton
+              name="heart"
+              label={favs.has(item.id) ? 'Remove from favourites' : 'Save to favourites'}
+              selected={favs.has(item.id)}
+              onPress={() => {
+                const on = favs.toggle(item.id);
+                toast({ title: on ? 'Saved to favourites' : 'Removed from favourites', body: on ? 'Find it at the top of Home.' : undefined, icon: 'heart', tone: on ? 'accent' : 'default' });
+              }}
+            />
+          }
         />
         <FloatingHero imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} />
 
@@ -224,7 +214,7 @@ export default function ItemScreen() {
         ) : mine > 0 ? (
           <>
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-              <Stepper value={mine} onMinus={release} onPlus={add} plusDisabled={busy || free === 0} size="lg" />
+              <Stepper value={mine} onMinus={release} onPlus={() => void add(1)} plusDisabled={busy || free === 0} size="lg" inCart />
               <Button label={`View cart · ${formatINR(cart.data?.cart.subtotalPaise ?? 0)}`} onPress={() => router.push('/cart')} style={{ flex: 1 }} />
             </View>
             <T variant="caption" tone="textMuted" align="center">
@@ -235,7 +225,7 @@ export default function ItemScreen() {
           <>
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <Stepper value={qty} onMinus={() => setQty((v) => Math.max(1, v - 1))} onPlus={() => setQty((v) => Math.min(10, Math.min(v + 1, free)))} size="lg" />
-              <Button label={`${stock ? 'Hold & add' : 'Add'} · ${formatINR(unit * qty)}`} onPress={add} loading={busy} style={{ flex: 1 }} />
+              <Button label={`${stock ? 'Hold & add' : 'Add'} · ${formatINR(unit * qty)}`} onPress={() => void add()} loading={busy} style={{ flex: 1 }} />
             </View>
             <T variant="caption" tone="textMuted" align="center">
               {stock ? 'Adding reserves it from this batch for 8 minutes.' : 'Made to order. The kitchen starts when you pay.'}

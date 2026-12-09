@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  ConflictException,
   BadRequestException,
   Body,
   Controller,
@@ -22,7 +23,7 @@ import { type AuthUser, body, CurrentUser } from '../../common/http.js';
 import { CONFIG, type Config } from '../../config.js';
 import { DB, type Db } from '../../infra/db.js';
 import { Roles } from '../auth/auth.guard.js';
-import type { OutletRow } from '../catalog/catalog.service.js';
+import { OUTLET_SELECT, toOutlet, type OutletRow } from '../catalog/catalog.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 
 /** Paise per printed side. */
@@ -88,10 +89,16 @@ export class PrintsController {
       [id],
     );
     if (!job || job.user_id !== user.id) throw new NotFoundException();
-    const outlet = await this.db.one<OutletRow>(`select * from outlets where venue_id = $1 and brand = 'prints' order by sort limit 1`, [
+    const outlet = await this.db.one<OutletRow>(`${OUTLET_SELECT} where o.venue_id = $1 and o.brand = 'prints' order by o.sort limit 1`, [
       user.venueId,
     ]);
     if (!outlet) throw new NotFoundException({ error: 'no_print_shop', message: 'No print shop on this campus yet.' });
+    // Don't take money for a print nobody can make tonight.
+    const status = toOutlet(outlet);
+    if (!status.isOpen) {
+      const why = status.statusNote ? ` (${status.statusNote})` : '';
+      throw new ConflictException({ error: 'outlet_closed', message: `${outlet.name} isn't printing right now${why}.` });
+    }
 
     const q = quotePrint(job.pages, b.copies, b.color, b.duplex);
     await this.db.query('update print_jobs set copies = $2, color = $3, duplex = $4 where id = $1', [id, b.copies, b.color, b.duplex]);

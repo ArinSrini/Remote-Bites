@@ -68,17 +68,35 @@ export function Button({
   );
 }
 
-export function IconButton({ name, onPress, label, size = 40, tone = 'surface', badge }: { name: IconName; onPress?: () => void; label: string; size?: number; tone?: 'surface' | 'accent' | 'clear'; badge?: boolean }) {
+export function IconButton({
+  name,
+  onPress,
+  label,
+  size = 40,
+  tone = 'surface',
+  badge,
+  selected,
+}: {
+  name: IconName;
+  onPress?: () => void;
+  label: string;
+  size?: number;
+  tone?: 'surface' | 'accent' | 'clear';
+  badge?: boolean;
+  /** A toggle that's on (a saved heart): the glyph fills with the accent. */
+  selected?: boolean;
+}) {
   const { c } = useTheme();
   const bg = tone === 'accent' ? c.accent : tone === 'clear' ? 'transparent' : c.surface;
   return (
     <Tap
       onPress={onPress}
       accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       hitSlop={8}
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, borderWidth: tone === 'surface' ? 1 : 0, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, borderWidth: tone === 'surface' ? 1 : 0, borderColor: selected ? c.accentLine : c.line, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Icon name={name} size={size * 0.45} color={tone === 'accent' ? c.onAccent : c.text} strokeWidth={2} />
+      <Icon name={name} size={size * 0.45} color={selected ? c.accent : tone === 'accent' ? c.onAccent : c.text} fill={selected ? c.accent : 'none'} strokeWidth={2} />
       {badge ? <View style={{ position: 'absolute', top: 2, right: 2, width: 9, height: 9, borderRadius: 5, backgroundColor: c.accent, borderWidth: 2, borderColor: c.bg }} /> : null}
     </Tap>
   );

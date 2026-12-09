@@ -77,7 +77,8 @@ export function useLiveCache() {
         qc.setQueriesData<OutletResponse>({ queryKey: ['outlet', e.outletId] }, (d) =>
           d && d.stock[e.stock.itemId] ? { ...d, stock: { ...d.stock, [e.stock.itemId]: e.stock } } : d,
         );
-        qc.setQueryData<ItemResponse>(keys.item(e.stock.itemId), (d) => (d ? { ...d, stock: e.stock } : d));
+        // Only items that already show a count get one: a cooked-to-order dish has no stock.
+        qc.setQueryData<ItemResponse>(keys.item(e.stock.itemId), (d) => (d && d.stock ? { ...d, stock: e.stock } : d));
         qc.setQueriesData<HomeResponse>({ queryKey: ['home'] }, (d) =>
           d ? { ...d, readyNow: d.readyNow.map((r) => (r.stock ? { ...r, stock: apply(r.stock) } : r)) } : d,
         );

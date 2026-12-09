@@ -89,9 +89,9 @@ export function OutletCard({ data }: { data: HomeResponse['outlets'][number] }) 
   );
 }
 
-export function ReadyNowCard({ item, stock }: { item: MenuItem; stock: StockSnapshot | null }) {
+export function ReadyNowCard({ item, stock, caption }: { item: MenuItem; stock: StockSnapshot | null; caption?: string }) {
   const { c } = useTheme();
-  const soldOut = stock?.free === 0;
+  const soldOut = stock?.free === 0 || !item.isAvailable;
   return (
     <Tap
       onPress={() => router.push(`/item/${item.id}`)}
@@ -106,6 +106,11 @@ export function ReadyNowCard({ item, stock }: { item: MenuItem; stock: StockSnap
         <T variant="smallStrong" numberOfLines={1}>
           {item.name}
         </T>
+        {caption ? (
+          <T variant="caption" tone="textFaint" numberOfLines={1} style={{ fontSize: 11 }}>
+            {caption}
+          </T>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
           <T variant="caption" tone="textMuted">
             {formatINR(item.pricePaise)}

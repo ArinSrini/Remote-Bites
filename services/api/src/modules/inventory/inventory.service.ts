@@ -112,12 +112,15 @@ export class InventoryService {
   private async broadcast(itemIds: string[]): Promise<void> {
     const unique = [...new Set(itemIds)].filter(Boolean);
     if (unique.length === 0) return;
+    // Only batch items have a stock count. Cooked-to-order dishes never do, and
+    // broadcasting an empty snapshot for one would read as "0 left" on every phone.
     const outlets = await this.db.query<{ id: string; outlet_id: string }>(
-      'select id, outlet_id from menu_items where id = any($1::uuid[])',
+      "select id, outlet_id from menu_items where id = any($1::uuid[]) and stock_mode = 'batch'",
       [unique],
     );
     const byId = new Map(outlets.map((o) => [o.id, o.outlet_id]));
-    const snaps = await this.snapshots(unique);
+    if (byId.size === 0) return;
+    const snaps = await this.snapshots([...byId.keys()]);
     await Promise.all(
       snaps.map((stock) => {
         const outletId = byId.get(stock.itemId);

@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { Platform, ScrollView, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { radius, useTheme } from './theme';
 
 /** Screen shell: theme background, safe-area top padding, optional scroll. */
@@ -28,12 +29,39 @@ export function Screen({
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={c.statusBar} />
       {scroll ? (
-        <ScrollView contentContainerStyle={[inner, style]} showsVerticalScrollIndicator={false} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
+        <>
+          <ScrollView contentContainerStyle={[inner, style]} showsVerticalScrollIndicator={false} refreshControl={refreshControl} keyboardShouldPersistTaps="handled" scrollEventThrottle={16}>
+            {children}
+          </ScrollView>
+          <TopEdge height={insets.top + 18} />
+        </>
       ) : (
         <View style={[{ flex: 1 }, inner, style]}>{children}</View>
       )}
+    </View>
+  );
+}
+
+/**
+ * Scroll edge: content fades out under the clock and Dynamic Island instead of
+ * sliding beneath them at full strength. Solid under the status bar, then a
+ * short fade, so headings never collide with the time.
+ */
+function TopEdge({ height }: { height: number }) {
+  const { c } = useTheme();
+  if (height <= 18) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height }}>
+      <Svg width="100%" height={height}>
+        <Defs>
+          <LinearGradient id="top-edge" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.bg} stopOpacity={1} />
+            <Stop offset={String((height - 18) / height)} stopColor={c.bg} stopOpacity={0.92} />
+            <Stop offset="1" stopColor={c.bg} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height={height} fill="url(#top-edge)" />
+      </Svg>
     </View>
   );
 }

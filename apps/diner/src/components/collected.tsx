@@ -1,21 +1,23 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
+  FadeInDown,
   ReduceMotion,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
+  withRepeat,
   withTiming,
   ZoomIn,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from 'react-native-svg';
-import { clock, type Order } from '@remote-bites/contracts';
-import { Button, haptic, SparkMark, T, useTheme } from '@remote-bites/ui';
+import Svg, { Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
+import { clock, formatINR, type Order } from '@remote-bites/contracts';
+import { Button, FoodImage, haptic, Monogram, SparkMark, T, useTheme } from '@remote-bites/ui';
 import { goHome } from '@/lib/nav';
 
 const ACTIVE = ['PLACED', 'ACCEPTED', 'PREPARING', 'PACKED', 'READY'];
@@ -39,67 +41,126 @@ export function useJustCollected(order: Order | undefined) {
   return [just, () => setJust(false)] as const;
 }
 
-/** Eight sparks burst out of the planet once. */
-function Burst({ size }: { size: number }) {
-  return (
-    <>
-      {Array.from({ length: 8 }, (_, i) => (
-        <Ray key={i} angle={(i / 8) * Math.PI * 2 + 0.2} distance={size * 0.62} delay={120 + (i % 2) * 60} />
-      ))}
-    </>
-  );
-}
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-function Ray({ angle, distance, delay }: { angle: number; distance: number; delay: number }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.value = withDelay(delay, withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
-  }, [t, delay]);
-  const st = useAnimatedStyle(() => ({
-    opacity: t.value < 0.7 ? 1 : 1 - (t.value - 0.7) / 0.3,
-    transform: [{ translateX: Math.cos(angle) * distance * t.value }, { translateY: Math.sin(angle) * distance * t.value }, { scale: 0.4 + t.value * 0.8 }],
-  }));
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute' }, st]}>
-      <SparkMark size={16} />
-    </Animated.View>
-  );
-}
+/** Half the perimeter of an ellipse (Ramanujan), for the stroke-draw animation. */
+const halfPerimeter = (a: number, b: number) => (Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))) / 2;
 
-/** The planet from the welcome screen, with a big check where the food was. */
-function DonePlanet({ size }: { size: number }) {
+/**
+ * The yellow orbit from the logo closes around the dish: the back half draws in
+ * behind it, the front half in front, and the cobalt spark lands where they meet.
+ * It's the order screen's tracker finishing its lap.
+ */
+function ClosingOrbit({ width, children }: { width: number; children: ReactNode }) {
   const { c } = useTheme();
-  const draw = useSharedValue(0);
+  const h = width * 0.78;
+  const rx = width * 0.47;
+  const ry = width * 0.14;
+  const half = halfPerimeter(rx, ry);
+  const back = useSharedValue(0);
+  const front = useSharedValue(0);
+  const float = useSharedValue(0);
   useEffect(() => {
-    draw.value = withDelay(180, withSpring(1, { dampingRatio: 0.7, duration: 700, reduceMotion: ReduceMotion.System }));
-  }, [draw]);
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: 0.6 + 0.4 * draw.value }], opacity: Math.min(1, draw.value * 1.5) }));
-  const r = size * 0.34;
-  const cx = size / 2;
+    back.value = withDelay(150, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
+    front.value = withDelay(600, withTiming(1, { duration: 560, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
+    float.value = withDelay(900, withRepeat(withTiming(1, { duration: 2800, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.System }), -1, true));
+  }, [back, front, float]);
+  const backProps = useAnimatedProps(() => ({ strokeDashoffset: half * (1 - back.value) }));
+  const frontProps = useAnimatedProps(() => ({ strokeDashoffset: half * (1 - front.value) }));
+  const bob = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * float.value }, { rotate: `${-3 + 3 * float.value}deg` }] }));
+  const cx = width / 2;
+  const cy = h / 2 + 8;
+  const ring = (d: string, props: typeof backProps, opacity: number) => (
+    <Svg width={width} height={h} style={{ position: 'absolute' }} pointerEvents="none">
+      <G transform={`translate(${cx} ${cy}) rotate(-12)`}>
+        <AnimatedPath d={d} fill="none" stroke={c.accent} strokeOpacity={opacity} strokeWidth={3.5} strokeLinecap="round" strokeDasharray={`${half} ${half}`} animatedProps={props} />
+      </G>
+    </Svg>
+  );
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+    <View style={{ width, height: h, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={width} height={h} style={{ position: 'absolute' }} pointerEvents="none">
         <Defs>
-          <RadialGradient id="done-planet" cx="35%" cy="28%" r="80%">
-            <Stop offset="0" stopColor="#3B82E6" />
-            <Stop offset="0.55" stopColor="#1554B8" />
-            <Stop offset="1" stopColor="#0A2A6B" />
+          <RadialGradient id="collected-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={c.accent} stopOpacity={0.22} />
+            <Stop offset="0.6" stopColor={c.accent} stopOpacity={0.06} />
+            <Stop offset="1" stopColor={c.accent} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <G transform={`translate(${cx} ${cx}) rotate(-12)`}>
-          <Path d={`M ${-size * 0.48} 0 A ${size * 0.48} ${size * 0.13} 0 0 1 ${size * 0.48} 0`} fill="none" stroke={c.accent} strokeWidth={4} strokeOpacity={0.55} strokeLinecap="round" />
-        </G>
-        <Circle cx={cx} cy={cx} r={r} fill="url(#done-planet)" />
-        <G transform={`translate(${cx} ${cx}) rotate(-12)`}>
-          <Path d={`M ${size * 0.48} 0 A ${size * 0.48} ${size * 0.13} 0 0 1 ${-size * 0.48} 0`} fill="none" stroke={c.accent} strokeWidth={4.5} strokeLinecap="round" />
-        </G>
+        <Ellipse cx={cx} cy={cy} rx={width * 0.42} ry={h * 0.46} fill="url(#collected-glow)" />
       </Svg>
-      <Animated.View style={pop}>
-        <Svg width={r * 1.2} height={r * 1.2} viewBox="0 0 24 24">
-          <Path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke={c.accent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
+      {ring(`M ${rx} 0 A ${rx} ${ry} 0 0 0 ${-rx} 0`, backProps, 0.45)}
+      <Animated.View style={[bob, { marginTop: 4 }]}>{children}</Animated.View>
+      {ring(`M ${-rx} 0 A ${rx} ${ry} 0 0 0 ${rx} 0`, frontProps, 1)}
+      <Animated.View
+        entering={ZoomIn.delay(1100).springify().dampingRatio(0.6).reduceMotion(ReduceMotion.System)}
+        style={{ position: 'absolute', left: cx + rx * Math.cos(-0.21) - 11, top: cy + rx * Math.sin(-0.21) - 11 }}
+      >
+        <SparkMark size={22} />
       </Animated.View>
-      <Burst size={size} />
+    </View>
+  );
+}
+
+/** A small receipt stub: where, when, how fast. Same ticket stock as the pickup pass. */
+function Stub({ order }: { order: Order }) {
+  const { c } = useTheme();
+  const at = (s: string) => [...order.events].reverse().find((e) => e.status === s)?.at ?? null;
+  const placed = order.placedAt ?? at('PLACED');
+  const ready = at('READY');
+  const collected = at('COLLECTED');
+  const doorToDoor = placed && collected ? Math.max(1, Math.round((new Date(collected).getTime() - new Date(placed).getTime()) / 60_000)) : null;
+  const count = order.lines.reduce((n, l) => n + l.qty, 0);
+  const perf = c.scheme === 'night' ? 'rgba(10,11,16,0.2)' : 'rgba(245,243,238,0.22)';
+  const steps: [string, string | null][] = [
+    ['Placed', placed],
+    ['Ready', ready],
+    ['Collected', collected],
+  ];
+  return (
+    <View style={{ borderRadius: 24, backgroundColor: c.ticket, overflow: 'hidden' }}>
+      <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="label" color={c.ticketMuted}>
+            {order.code}
+          </T>
+          <T variant="h2" color={c.onTicket} numberOfLines={1}>
+            {order.outletName}
+          </T>
+          <T variant="small" color={c.ticketMuted} numberOfLines={1}>
+            {count} {count === 1 ? 'item' : 'items'} · {formatINR(order.totalPaise)} paid
+          </T>
+        </View>
+        {doorToDoor ? (
+          <View
+            accessibilityLabel={`${doorToDoor} minutes from order to pickup`}
+            style={{ alignItems: 'center', justifyContent: 'center', width: 78, height: 78, borderRadius: 39, borderWidth: 2, borderColor: c.onTicket, transform: [{ rotate: '-10deg' }] }}
+          >
+            <View style={{ position: 'absolute', top: 4, left: 4, right: 4, bottom: 4, borderRadius: 35, borderWidth: 1, borderColor: c.onTicket, opacity: 0.35 }} />
+            <T variant="displaySm" color={c.onTicket} style={{ fontSize: 26, lineHeight: 28 }}>
+              {doorToDoor}
+            </T>
+            <T variant="caption" color={c.onTicket} style={{ fontSize: 10, lineHeight: 12 }}>
+              min total
+            </T>
+          </View>
+        ) : null}
+      </View>
+      <View style={{ height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: perf, marginHorizontal: 22 }} />
+      <View style={{ position: 'absolute', left: -12, bottom: 56, width: 24, height: 24, borderRadius: 12, backgroundColor: c.bg }} />
+      <View style={{ position: 'absolute', right: -12, bottom: 56, width: 24, height: 24, borderRadius: 12, backgroundColor: c.bg }} />
+      <View style={{ paddingHorizontal: 18, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between' }}>
+        {steps.map(([label, t], i) => (
+          <View key={label} style={{ alignItems: i === 0 ? 'flex-start' : i === 2 ? 'flex-end' : 'center', gap: 1 }}>
+            <T variant="caption" color={c.ticketMuted}>
+              {label}
+            </T>
+            <T variant="smallStrong" color={c.onTicket} style={{ fontVariant: ['tabular-nums'] }}>
+              {t ? clock(t) : '--'}
+            </T>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -111,6 +172,9 @@ function DonePlanet({ size }: { size: number }) {
 export function CollectedOverlay({ order, onStay }: { order: Order; onStay: () => void }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  // Shorter phones get a smaller orbit so everything fits without scrolling.
+  const orbitW = Math.min(340, width - 40, (height * 0.3) / 0.78);
   const [left, setLeft] = useState(HOME_AFTER_S);
   // Count down only while this screen is the one being looked at, and leave
   // exactly once. If the pass was opened from a notification it can stay
@@ -133,36 +197,50 @@ export function CollectedOverlay({ order, onStay }: { order: Order; onStay: () =
     goHome();
   };
 
-  const first = order.lines[0]?.name ?? 'your food';
-  const handed = [...order.events].reverse().find((e) => e.status === 'COLLECTED')?.at;
+  const lead = order.lines[0];
+  const more = order.lines.length - 1;
+  const dish = lead ? (lead.qty > 1 ? `${lead.name} ×${lead.qty}` : lead.name) : 'food';
   return (
     <Animated.View
-      entering={FadeIn.duration(220)}
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, backgroundColor: c.bg, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}
+      entering={FadeIn.duration(220).reduceMotion(ReduceMotion.System)}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, backgroundColor: c.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20, paddingHorizontal: 20 }}
     >
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
-        <Animated.View entering={ZoomIn.springify().damping(14)}>
-          <DonePlanet size={240} />
-        </Animated.View>
-        <Animated.View entering={FadeIn.delay(250).duration(300)} style={{ alignItems: 'center', gap: 8 }}>
+      <View style={{ flex: 1, justifyContent: 'center', gap: 22 }}>
+        <View style={{ alignItems: 'center' }}>
+          <ClosingOrbit width={orbitW}>
+            {lead ? <FoodImage imageKey={lead.imageKey} imageUrl={lead.imageUrl} size={orbitW * 0.5} /> : <Monogram size={90} />}
+          </ClosingOrbit>
+          {more > 0 ? (
+            <View style={{ marginTop: -8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.line }}>
+              <T variant="caption" tone="textMuted">
+                + {more} more
+              </T>
+            </View>
+          ) : null}
+        </View>
+        <Animated.View entering={FadeInDown.delay(350).springify().dampingRatio(1).reduceMotion(ReduceMotion.System)} style={{ gap: 4 }}>
           <T variant="label" tone="accentText">
-            Collected · {order.code}
+            Collected · no queue
           </T>
-          <T variant="display" align="center">
-            Enjoy your {first}!
+          <T variant="hero">Enjoy your</T>
+          <T variant="hero" tone="accentText" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {dish}.
           </T>
-          <T variant="body" tone="textMuted" align="center">
-            Handed over at {order.outletName}
-            {handed ? ` · ${clock(handed)}` : ''}. No queue, as promised.
-          </T>
+        </Animated.View>
+        <Animated.View entering={FadeInDown.delay(520).springify().dampingRatio(1).reduceMotion(ReduceMotion.System)}>
+          <Stub order={order} />
         </Animated.View>
       </View>
-      <Animated.View entering={FadeIn.delay(450).duration(300)} style={{ gap: 6 }}>
-        <Button label={`Back to home${left > 0 ? ` · ${left}` : ''}`} icon="home" onPress={leave} />
-        <Button label="Stay on the receipt" kind="ghost" onPress={() => {
+      <Animated.View entering={FadeIn.delay(700).duration(300).reduceMotion(ReduceMotion.System)} style={{ gap: 4, paddingTop: 12 }}>
+        <Button label={left > 0 ? `Back to home · ${left}` : 'Back to home'} icon="home" onPress={leave} />
+        <Button
+          label="See the receipt"
+          kind="ghost"
+          onPress={() => {
             gone.current = true;
             onStay();
-          }} />
+          }}
+        />
       </Animated.View>
     </Animated.View>
   );
