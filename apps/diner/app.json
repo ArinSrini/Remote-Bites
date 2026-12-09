@@ -43,7 +43,8 @@
       [
         "expo-notifications",
         {
-          "color": "#FFC20E"
+          "color": "#FFC20E",
+          "enableRemoteNotifications": false
         }
       ],
       [
@@ -52,7 +53,13 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
-      ["expo-widgets", { "enablePushNotifications": false, "frequentUpdates": true }]
+      [
+        "expo-widgets",
+        {
+          "enablePushNotifications": false,
+          "frequentUpdates": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,
