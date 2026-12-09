@@ -62,7 +62,7 @@ export function StockPanel({
         return (
           <View key={item.id} style={{ gap: 6, opacity: item.isAvailable ? 1 : 0.5 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <FoodImage imageKey={item.imageKey} size={30} />
+              <FoodImage imageKey={item.imageKey} imageUrl={item.imageUrl} cutout={item.imageCutout} size={30} />
               <T variant="smallStrong" style={{ flex: 1 }} numberOfLines={1}>
                 {item.name}
               </T>

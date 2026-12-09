@@ -26,6 +26,8 @@ export function useBoard() {
         qc.setQueryData<Board>(BOARD, (b) => (b && b.stock[e.stock.itemId] ? { ...b, stock: { ...b.stock, [e.stock.itemId]: e.stock } } : b));
       } else if (e.type === 'slot.changed') {
         qc.setQueryData<Board>(BOARD, (b) => (b ? { ...b, slots: b.slots.map((s) => (s.slotStart === e.slot.slotStart ? e.slot : s)) } : b));
+      } else if (e.type === 'menu.published') {
+        void qc.invalidateQueries({ queryKey: BOARD });
       } else if (e.type === 'order.updated') {
         qc.setQueryData<Board>(BOARD, (b) => {
           if (!b) return b;

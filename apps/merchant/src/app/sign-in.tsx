@@ -3,9 +3,9 @@ import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { ApiError, useSession } from '@remote-bites/client';
 import { Badge, Button, Chip, haptic, Screen, T, Tap, useTheme } from '@remote-bites/ui';
 
-const DEMO = ['gymkhana', 'foodcourt', 'insta', 'vmart', 'prints'].map((k) => `${k}@outlets.remotebites.dev`);
+const DEMO = [...['gymkhana', 'foodcourt', 'insta', 'vmart', 'prints'].map((k) => `${k}@outlets.remotebites.dev`), 'admin@remotebites.dev'];
 
-/** Kitchen sign-in. Accounts are provisioned per counter; the same email-code flow as diners. */
+/** Kitchen sign-in for Staff and campus admins. The same email-code flow as diners. */
 export default function SignIn() {
   const { c } = useTheme();
   const { requestCode, verifyCode } = useSession();
@@ -68,15 +68,15 @@ export default function SignIn() {
           <T variant="label">Kitchen</T>
           <T variant="display">Run the counter</T>
           <T variant="body" tone="textMuted">
-            Sign in with your counter's email. Orders, stock and pickups for your kitchen, live.
+            Staff: orders, stock, your menu and hours. Admins: every restaurant on campus. Sign in with your work email.
           </T>
         </View>
-        <TextInput value={email} onChangeText={setEmail} placeholder="counter@outlets.remotebites.dev" placeholderTextColor={c.textFaint} autoCapitalize="none" keyboardType="email-address" style={input} accessibilityLabel="Counter email" />
+        <TextInput value={email} onChangeText={setEmail} placeholder="you@outlets.remotebites.dev" placeholderTextColor={c.textFaint} autoCapitalize="none" keyboardType="email-address" style={input} accessibilityLabel="Counter email" />
         {!sent ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {DEMO.map((d) => (
               <Tap key={d} onPress={() => setEmail(d)}>
-                <Chip label={d.split('@')[0]!} />
+                <Chip label={d.startsWith('admin@') ? 'campus admin' : d.split('@')[0]!} icon={d.startsWith('admin@') ? 'key' : undefined} tone={d.startsWith('admin@') ? 'powder' : 'neutral'} />
               </Tap>
             ))}
           </View>

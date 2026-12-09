@@ -1,24 +1,29 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { clock, type MenuItem, type OrderStatus } from '@remote-bites/contracts';
 import { ApiError, useRealtime, useSession } from '@remote-bites/client';
-import { Button, haptic, Icon, IconButton, LiveDot, Monogram, Segmented, T, Tap, useTheme, Wordmark } from '@remote-bites/ui';
+import { Button, haptic, Icon, IconButton, LiveDot, Segmented, T, Tap, useTheme, Wordmark } from '@remote-bites/ui';
 import { SlotStrip, StockPanel } from '@/components/panels';
+import { Shell, useWide } from '@/components/shell';
 import { Ticket } from '@/components/ticket';
 import { BOARD, COLUMNS, useBoard } from '@/lib/board';
 
-export default function BoardScreen() {
-  const { c, preference, setPreference } = useTheme();
-  const { api, signOut } = useSession();
+export default function Index() {
+  const { user } = useSession();
+  // Admins don't run a counter; they land on the campus view.
+  if (user?.role === 'admin') return <Redirect href="/admin" />;
+  return <BoardScreen />;
+}
+
+function BoardScreen() {
+  const { c } = useTheme();
+  const { api } = useSession();
   const { connected } = useRealtime();
   const qc = useQueryClient();
   const board = useBoard();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const wide = useWide();
   const [tab, setTab] = useState<'queue' | 'stock'>('queue');
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -94,45 +99,25 @@ export default function BoardScreen() {
   ));
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, flexDirection: 'row', paddingTop: insets.top }}>
-      {wide ? (
-        <View style={{ width: 84, borderRightWidth: 1, borderRightColor: c.line, alignItems: 'center', paddingVertical: 20, gap: 12 }}>
-          <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: c.powder, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-            <Monogram size={30} />
+    <Shell
+      active="orders"
+      eyebrow={b && b.outlet.brand !== 'mart' ? <Wordmark brand={b.outlet.brand} height={15} /> : 'Kitchen'}
+      title={b?.outlet.name ?? 'Kitchen'}
+      subtitle={`${orders.length} live · ${orders.filter((o) => o.status === 'PLACED').length} waiting to be accepted`}
+      actions={
+        <>
+          <T variant="displaySm" tone="display">
+            {clock(new Date(now))}
+          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: paused ? c.danger : c.accentLine }}>
+            <LiveDot size={7} color={paused ? c.danger : connected ? c.accent : c.textFaint} />
+            <T variant="smallStrong">{paused ? `Paused till ${clock(b!.outlet.pausedUntil!)}` : connected ? 'Taking orders' : 'Reconnecting'}</T>
           </View>
-          <IconButton name="orders" label="Orders" tone="accent" size={50} />
-          <IconButton name="scan" label="Scan a pass" onPress={() => router.push('/scan')} size={50} />
-          <IconButton name={preference === 'day' ? 'moon' : 'sun'} label="Switch theme" onPress={() => setPreference(preference === 'day' ? 'night' : 'day')} size={50} />
-          <View style={{ flex: 1 }} />
-          <IconButton name="logout" label="Sign out" onPress={() => void signOut()} size={50} />
-        </View>
-      ) : null}
-
-      <View style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: wide ? 22 : 16, gap: 16, paddingBottom: insets.bottom + 40 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <View style={{ gap: 4, flexShrink: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <T variant={wide ? 'title' : 'h2'}>{b?.outlet.name ?? 'Kitchen'}</T>
-                {b && b.outlet.brand !== 'mart' ? <Wordmark brand={b.outlet.brand as 'mega'} height={16} /> : null}
-              </View>
-              <T variant="small" tone="textMuted">
-                {orders.length} live · {orders.filter((o) => o.status === 'PLACED').length} waiting to be accepted
-              </T>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <T variant="displaySm" tone="display">
-                {clock(new Date(now))}
-              </T>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: paused ? c.danger : c.accentLine }}>
-                <LiveDot size={7} color={paused ? c.danger : connected ? c.accent : c.textFaint} />
-                <T variant="smallStrong">{paused ? `Paused till ${clock(b!.outlet.pausedUntil!)}` : connected ? 'Taking orders' : 'Reconnecting'}</T>
-              </View>
-              <Button label={paused ? 'Resume' : 'Pause 10 min'} kind="secondary" size="sm" onPress={pause} />
-              {!wide ? <IconButton name="scan" label="Scan a pass" onPress={() => router.push('/scan')} /> : null}
-            </View>
-          </View>
-
+          <Button label={paused ? 'Resume' : 'Pause 10 min'} kind="secondary" size="sm" onPress={pause} />
+          {!wide ? <IconButton name="scan" label="Scan a pass" onPress={() => router.push('/scan')} /> : null}
+        </>
+      }
+    >
           {flash ? (
             <Tap onPress={() => setFlash(null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: c.accent }}>
               <Icon name="bell" size={20} color={c.onAccent} />
@@ -174,8 +159,6 @@ export default function BoardScreen() {
               </T>
             </View>
           ) : null}
-        </ScrollView>
-      </View>
-    </View>
+    </Shell>
   );
 }
