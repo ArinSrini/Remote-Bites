@@ -6,7 +6,7 @@
 
 <p align="center">
   Queue-less food pre-ordering for any place with many counters and not enough time: tech parks, campuses, airports, multiplexes.<br/>
-  A diner app, a kitchen app, and the API that keeps them honest. First piloted on VIT Chennai's 1:00–2:00 lunch hour.<br/>
+  A diner app, a kitchen app, and the API that keeps them honest. The demo data is modelled on a campus lunch hour.<br/>
   Made by <a href="https://arinsrini.github.io/">Arindham Srinivasan</a>.
 </p>
 
@@ -163,7 +163,7 @@ pnpm install
 # 2. Start Postgres, Redis and Mailpit (sign-in emails). Docker Desktop must be running.
 pnpm infra:up
 
-# 3. Create the schema and seed VIT Chennai (5 counters, menus, hours, campus graph, an admin)
+# 3. Create the schema and seed the demo campus (5 counters, menus, hours, campus graph, an admin)
 pnpm db:migrate
 pnpm db:seed
 
@@ -271,16 +271,16 @@ Remote Bites is meant to be a product that venues adopt, not a food-delivery mar
 - **Universities, colleges and schools:** order between classes and skip the lunch-hour crush. This is where Remote Bites started.
 - **Multiplexes and cinemas:** order against your show time, and have snacks ready when you walk in.
 
-**One product, many customers.** Each customer runs Remote Bites as their own branded product:
+**One product, many customers (the plan).** Each customer would run Remote Bites as their own branded product:
 - Their name, logo and colour scheme replace ours, so a company's version reads as that company's own (for example "Acme Bites").
 - Each restaurant or counter inside the venue has its own logo, menu, hours and stock.
 - The look and feel stays the same, and only the branding changes per customer.
 
-**Where it is today.** The diner app, the kitchen app and the API are built and running at VIT Chennai as the first pilot. White-label theming, multi-customer setup and billing are the next steps toward this vision.
+**Where it is today.** This is a personal project. The diner app, the kitchen app and the API are built and run against demo data, and it has no real customers or deployments yet. White-label theming, multi-customer setup and billing are the next steps toward this vision.
 
 ## Story
 
-Remote Bites started in **July 2023** at VIT Chennai as a concept and a Figma prototype, after too many lunch hours lost to the queue. In **2026** it was engineered into this: two apps, a shared API, and a lunch rush that never oversells a samosa.
+Remote Bites started in **July 2023** as a concept and a Figma prototype, after too many lunch hours lost to the queue. In **2026** it was engineered into this: two apps, a shared API, and a lunch rush that never oversells a samosa.
 
 ## License
 
