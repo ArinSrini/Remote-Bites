@@ -257,6 +257,27 @@ The API is a modular monolith on purpose. Each module owns its tables and talks 
 3. Swap Redis Streams for Kafka behind the `EventBus` interface when you need replay across regions.
 4. Split **payments** out when a second gateway or a wallet arrives.
 
+## Vision
+
+Remote Bites is meant to be a product that venues adopt, not a food-delivery marketplace like Swiggy or Zomato. It is software for places that have many counters and not enough time, where the real problem is the queue and the clock, not delivery.
+
+**The problem.** You are in a meeting from 12 to 2, and by the time you get out the food court has a long line, or the dish you wanted is gone. Or you have a call at 1 and need lunch by 12:45, but you cannot tell whether it will be ready. You lose the break or you skip the meal.
+
+**The idea.** Order ahead, pick the time you will arrive, and have the food ready and held for you. No line, no guessing, no sprint across the building.
+
+**Where it fits**
+- **Offices and tech parks** (the large complexes with many restaurants under one roof): order from a meeting, collect on the way.
+- **Airports:** order from restaurants near your gate, so food is ready even when you are running late for the flight.
+- **Universities, colleges and schools:** order between classes and skip the lunch-hour crush. This is where Remote Bites started.
+- **Multiplexes and cinemas:** order against your show time, and have snacks ready when you walk in.
+
+**One product, many customers.** Each customer runs Remote Bites as their own branded product:
+- Their name, logo and colour scheme replace ours, so a company's version reads as that company's own (for example "Acme Bites").
+- Each restaurant or counter inside the venue has its own logo, menu, hours and stock.
+- The look and feel stays the same, and only the branding changes per customer.
+
+**Where it is today.** The diner app, the kitchen app and the API are built and running at VIT Chennai as the first pilot. White-label theming, multi-customer setup and billing are the next steps toward this vision.
+
 ## Story
 
 Remote Bites started in **July 2023** at VIT Chennai as a concept and a Figma prototype, after too many lunch hours lost to the queue. In **2026** it was engineered into this: two apps, a shared API, and a lunch rush that never oversells a samosa.
