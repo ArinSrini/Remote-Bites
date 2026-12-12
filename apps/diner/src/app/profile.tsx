@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Alert, Linking, Platform, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { usePrefs, useSession } from '@remote-bites/client';
-import { Card, Divider, enter, Icon, type IconName, Logo, Screen, T, Tap, Toggle, useTheme, palettes, type Scheme, type ThemePreference } from '@remote-bites/ui';
+import { Card, Divider, enter, Icon, type IconName, Logo, Screen, T, Tap, Toggle, useTheme, palettes, type Scheme, type ThemePreference, Credit } from '@remote-bites/ui';
 import { Header } from '@/components/bits';
 import { placeLabel } from '@/lib/campus';
 import { ensurePermission } from '@/lib/notify';
@@ -203,8 +203,9 @@ export default function Profile() {
       <View style={{ alignItems: 'center', gap: 6, paddingTop: 8 }}>
         <Logo height={30} />
         <T variant="caption" tone="textFaint">
-          Version {Constants.expoConfig?.version ?? '1.0.0'} · Made at VIT Chennai
+          Version {Constants.expoConfig?.version ?? '1.0.0'}
         </T>
+        <Credit />
       </View>
     </Screen>
   );

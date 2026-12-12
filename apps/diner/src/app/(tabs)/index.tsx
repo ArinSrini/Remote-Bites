@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { clock } from '@remote-bites/contracts';
 import { usePrefs, useSession } from '@remote-bites/client';
-import { enter, Icon, IconButton, Screen, T, TabIcon, type TabIconName, Tap, useTheme } from '@remote-bites/ui';
+import { enter, Icon, IconButton, Screen, T, TabIcon, type TabIconName, Tap, useTheme, Credit } from '@remote-bites/ui';
 import { LiveOrderCard, OutletCard, ReadyNowCard, SectionTitle } from '@/components/cards';
 import { CartPill } from '@/components/cart-pill';
 import { placeLabel } from '@/lib/campus';
@@ -196,7 +196,8 @@ export default function Home() {
             Can't reach the kitchen right now. Pull to retry.
           </T>
         ) : null}
-      </Screen>
+        <Credit />
+</Screen>
       <CartPill />
     </View>
   );

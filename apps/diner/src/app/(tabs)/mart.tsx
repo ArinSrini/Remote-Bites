@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR, type MenuItem, type StockSnapshot } from '@remote-bites/contracts';
 import { useRoom } from '@remote-bites/client';
-import { Chip, enter, FoodImage, Screen, StockBadge, T, Tap, useTheme } from '@remote-bites/ui';
+import { Chip, enter, FoodImage, Screen, StockBadge, T, Tap, useTheme, Credit } from '@remote-bites/ui';
 import { AddControl } from '@/components/bits';
 import { CartPill } from '@/components/cart-pill';
 import { useCartOps } from '@/lib/cart';
@@ -86,7 +86,8 @@ export default function Mart() {
             </Animated.View>
           ))}
         </View>
-      </Screen>
+        <Credit />
+</Screen>
       <CartPill />
     </View>
   );

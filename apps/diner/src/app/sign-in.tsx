@@ -3,7 +3,7 @@ import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { ApiError, useSession } from '@remote-bites/client';
-import { Button, Chip, enter, haptic, IconButton, Screen, T, Tap, useTheme } from '@remote-bites/ui';
+import { Button, Chip, enter, haptic, IconButton, Screen, T, Tap, useTheme, Credit } from '@remote-bites/ui';
 
 const ROLE_COPY: Record<string, string> = {
   student: 'Student',
@@ -172,7 +172,8 @@ export default function SignIn() {
             <Button label={resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'} kind="ghost" disabled={resendIn > 0} onPress={send} />
           </Animated.View>
         )}
-      </Screen>
+        <Credit />
+</Screen>
     </KeyboardAvoidingView>
   );
 }

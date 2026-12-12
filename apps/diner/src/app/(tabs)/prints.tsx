@@ -5,7 +5,7 @@ import { Platform, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR } from '@remote-bites/contracts';
 import { ApiError, usePrefs, useSession } from '@remote-bites/client';
-import { Button, Card, Chip, enter, haptic, Icon, MartGlyph, Screen, T, Tap, Toggle, useTheme, Wordmark } from '@remote-bites/ui';
+import { Button, Card, Chip, enter, haptic, Icon, MartGlyph, Screen, T, Tap, Toggle, useTheme, Wordmark, Credit } from '@remote-bites/ui';
 import { Stepper } from '@/components/bits';
 import { useToast } from '@/components/toast';
 import { useHome } from '@/lib/queries';
@@ -172,6 +172,7 @@ export default function Prints() {
           />
         </Animated.View>
       )}
-    </Screen>
+      <Credit />
+</Screen>
   );
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@remote-bites/client';
-import { Icon, type IconName, Monogram, T, Tap, useTheme } from '@remote-bites/ui';
+import { Credit, Icon, type IconName, Monogram, T, Tap, useTheme } from '@remote-bites/ui';
 import { useScope } from '@/lib/scope';
 
 interface NavItem {
@@ -148,6 +148,7 @@ export function Shell({
     <View style={{ gap: 20, width: '100%', maxWidth: maxWidth ?? undefined, alignSelf: 'center' }}>
       {header}
       {children}
+      <Credit />
     </View>
   );
 

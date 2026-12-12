@@ -1,7 +1,7 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { ApiError, useSession } from '@remote-bites/client';
-import { Badge, Button, Chip, haptic, Screen, T, Tap, useTheme } from '@remote-bites/ui';
+import { Badge, Button, Chip, Credit, haptic, Screen, T, Tap, useTheme } from '@remote-bites/ui';
 
 const DEMO = [...['gymkhana', 'foodcourt', 'insta', 'vmart', 'prints'].map((k) => `${k}@outlets.remotebites.dev`), 'admin@remotebites.dev'];
 
@@ -109,7 +109,8 @@ export default function SignIn() {
           </T>
         ) : null}
         <Button label={sent ? 'Verify' : 'Send code'} onPress={() => (sent ? verify() : send())} loading={busy} disabled={sent ? code.length !== 6 : !email.includes('@')} />
-      </Screen>
+        <Credit />
+</Screen>
     </KeyboardAvoidingView>
   );
 }

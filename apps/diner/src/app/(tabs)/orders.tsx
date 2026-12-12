@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { RefreshControl, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Button, enter, Screen, T, useTheme } from '@remote-bites/ui';
+import { Button, enter, Screen, T, useTheme, Credit } from '@remote-bites/ui';
 import { Empty } from '@/components/bits';
 import { LiveOrderCard, OrderRow } from '@/components/cards';
 import { ACTIVE, useOrders } from '@/lib/queries';
@@ -44,6 +44,7 @@ export default function Orders() {
       {orders.data && all.length === 0 ? (
         <Empty icon="receipt" title="No orders yet" body="Your first order takes about a minute. The queue takes about forty." action={<Button label="Find food" kind="secondary" onPress={() => router.navigate('/food')} />} />
       ) : null}
-    </Screen>
+      <Credit />
+</Screen>
   );
 }

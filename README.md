@@ -5,8 +5,9 @@
 <h3 align="center">Order from class. Walk over when it's ready. Skip the queue.</h3>
 
 <p align="center">
-  Queue-less food ordering for campuses: a diner app, a kitchen app, and the API that keeps them honest.<br/>
-  Built for VIT Chennai's 1:00–2:00 lunch hour.
+  Queue-less food pre-ordering for any place with many counters and not enough time: tech parks, campuses, airports, multiplexes.<br/>
+  A diner app, a kitchen app, and the API that keeps them honest. First piloted on VIT Chennai's 1:00–2:00 lunch hour.<br/>
+  Made by <a href="https://arinsrini.github.io/">Arindham Srinivasan</a>.
 </p>
 
 <p align="center">
@@ -262,6 +263,6 @@ Remote Bites started in **July 2023** at VIT Chennai as a concept and a Figma pr
 
 ## License
 
-MIT © Arindham S
+MIT © 2026 [Arindham Srinivasan](https://arinsrini.github.io/)
 
 V-Mart product photos are openly licensed (CC0, public domain and CC BY 2.0); sources and authors are in [packages/ui/assets/food/CREDITS.md](packages/ui/assets/food/CREDITS.md).

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Badge, Button, enter, T, useTheme } from '@remote-bites/ui';
+import { Badge, Button, Credit, enter, T, useTheme } from '@remote-bites/ui';
 import { StatusBar } from 'expo-status-bar';
 import { OrbitHero } from '@/components/orbit-hero';
 
@@ -44,6 +44,7 @@ export default function Welcome() {
           <Button label="Continue with college email" icon="mail" onPress={() => router.push('/sign-in')} />
           <Button label="I have a guest invite" kind="ghost" onPress={() => router.push({ pathname: '/sign-in', params: { guest: '1' } })} />
         </Animated.View>
+        <Credit compact />
       </View>
     </View>
   );

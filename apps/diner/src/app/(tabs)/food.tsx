@@ -5,7 +5,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { formatINR, type MenuItem, type StockSnapshot } from '@remote-bites/contracts';
 import { usePrefs, useSession } from '@remote-bites/client';
-import { brandName, enter, FoodImage, Icon, Screen, StockBadge, T, TabIcon, type TabIconName, Tap, useTheme } from '@remote-bites/ui';
+import { brandName, enter, FoodImage, Icon, Screen, StockBadge, T, TabIcon, type TabIconName, Tap, useTheme, Credit } from '@remote-bites/ui';
 import { OutletCard } from '@/components/cards';
 import { CartPill } from '@/components/cart-pill';
 import { VegDot } from '@/components/bits';
@@ -137,7 +137,8 @@ export default function Food() {
             </View>
           </>
         )}
-      </Screen>
+        <Credit />
+</Screen>
       <CartPill />
     </View>
   );
